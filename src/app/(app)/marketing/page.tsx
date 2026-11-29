@@ -1,3 +1,4 @@
+import { bestPhotos } from "@/lib/best-photos";
 import { PhotoShare } from "./photo-share";
 import { requireActor } from "@/lib/require";
 import { notFound } from "next/navigation";
@@ -30,7 +31,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
       include: {
         agent: { select: { label: true } },
         postedBy: { select: { name: true } },
-        photos: { orderBy: { position: "asc" }, select: { id: true } },
+        photos: { orderBy: { position: "asc" }, select: { id: true, position: true, size: true } },
         opportunity: {
           select: {
             closedAt: true,
@@ -99,7 +100,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
                     </div>
                   )}
                   <p className="whitespace-pre-wrap text-ink-2">{p.highlightNote}</p>
-                  <PhotoStrip postId={p.id} code={pr.code} photos={p.photos.map((x) => x.id)} status={p.photosStatus} />
+                  <PhotoStrip postId={p.id} code={pr.code} photos={p.photos.map((x) => x.id)} best={bestPhotos(p.photos)} status={p.photosStatus} />
                   {posted && p.postedAt && (
                     <p className="text-[12px] text-ink-3">
                       Postado em {fmt.date(p.postedAt)}
@@ -130,7 +131,7 @@ export default async function MarketingPage({ searchParams }: { searchParams: Pr
 }
 
 /** Fotos do anúncio guardadas na locação: enviar pelo compartilhar do celular (Claude, copiar, salvar) ou .zip. */
-function PhotoStrip({ postId, code, photos, status }: { postId: string; code: string; photos: string[]; status: string | null }) {
+function PhotoStrip({ postId, code, photos, best, status }: { postId: string; code: string; photos: string[]; best: string[]; status: string | null }) {
   if (photos.length === 0) {
     return (
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-2 px-3 py-2.5 text-[13px] text-ink-3">
@@ -139,5 +140,5 @@ function PhotoStrip({ postId, code, photos, status }: { postId: string; code: st
       </div>
     );
   }
-  return <PhotoShare postId={postId} code={code} photos={photos} />;
+  return <PhotoShare postId={postId} code={code} photos={photos} best={best} />;
 }

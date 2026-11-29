@@ -368,7 +368,7 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Abra a locação em “Para postar”.",
       "“Copiar resumo” copia o texto pronto (sem dados do cliente).",
-      "Fotos: todas vêm marcadas (toque para tirar uma). “Preparar” e depois “Enviar” abrem o compartilhar do celular: mande direto para o app do Claude, copie ou salve nas fotos. No computador, “Baixar .zip”.",
+      "Fotos: já vêm marcadas as 5 melhores (a capa e uma de cada parte do anúncio; toque para trocar). “Preparar” e depois “Enviar” abrem o compartilhar do celular: mande direto para o app do Claude, copie ou salve nas fotos. No computador, “Baixar .zip”.",
       "Depois de postar, toque em “Marcar como postado”. Errou? Em “Postadas”, use “Desfazer”.",
     ],
     tips: ["As fotos ficam guardadas mesmo depois que o imóvel sai do site da Auxiliadora."],

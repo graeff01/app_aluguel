@@ -7,13 +7,13 @@ const SHOW = 8;
 const extOf = (mime: string) => (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg");
 
 /**
- * Fotos do anúncio para o vídeo/post: marque as que quer (todas vêm marcadas) e "Enviar fotos" abre o compartilhar
+ * Fotos do anúncio para o vídeo/post: vêm marcadas as 5 melhores (bestPhotos); marque/desmarque e "Enviar" abre o compartilhar
  * do celular — dá para mandar direto para o app do Claude (ou outro), copiar ou salvar nas fotos. Sem .zip.
  * O celular só abre o compartilhar logo depois de um toque: por isso as fotos são preparadas antes (1º toque) e
  * enviadas no 2º toque. Onde não há compartilhar (computador), fica o .zip.
  */
-export function PhotoShare({ postId, code, photos }: { postId: string; code: string; photos: string[] }) {
-  const [picked, setPicked] = useState<string[]>(photos);
+export function PhotoShare({ postId, code, photos, best }: { postId: string; code: string; photos: string[]; /** sugestão: capa + as melhores de cada trecho */ best: string[] }) {
+  const [picked, setPicked] = useState<string[]>(best);
   const [files, setFiles] = useState<Map<string, File> | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -108,6 +108,9 @@ export function PhotoShare({ postId, code, photos }: { postId: string; code: str
         </button>
       )}
       <div className="mt-1 flex flex-wrap gap-x-3 text-[12px]">
+        <button type="button" onClick={() => setPicked(best)} className="font-semibold text-ink-2 underline underline-offset-2">
+          Só as {best.length} melhores
+        </button>
         <button type="button" onClick={() => setPicked(photos)} className="font-semibold text-ink-2 underline underline-offset-2">
           Marcar todas
         </button>
@@ -115,13 +118,14 @@ export function PhotoShare({ postId, code, photos }: { postId: string; code: str
           Desmarcar todas
         </button>
       </div>
+      {chosen.length > 20 && <p className="mt-1.5 text-[13px] font-semibold text-warn">O chat do Claude aceita até 20 fotos por mensagem: desmarque algumas ou envie em duas vezes.</p>}
       {msg && (
         <p role={msg.ok ? "status" : "alert"} className={cx("mt-1.5 text-[13px] font-semibold", msg.ok ? "text-good" : "text-bad")}>
           {msg.text}
         </p>
       )}
       <p className="mt-1.5 text-[12px] text-ink-3">
-        {canShare ? "Toque numa foto para marcar ou desmarcar. “Enviar” abre o compartilhar do celular: escolha o app do Claude (as fotos vão anexadas), “Copiar” ou “Salvar imagens”." : "Toque numa foto para marcar ou desmarcar. No computador, use “Baixar .zip”."}
+        {canShare ? "Já vêm marcadas as melhores (a capa e uma de cada parte do anúncio); toque numa foto para marcar ou desmarcar. “Enviar” abre o compartilhar do celular: escolha o app do Claude (as fotos vão anexadas), “Copiar” ou “Salvar imagens”." : "Toque numa foto para marcar ou desmarcar. No computador, use “Baixar .zip”."}
       </p>
     </div>
   );
