@@ -23,6 +23,7 @@ export default async function MorePage() {
           ["/rota", "Rotas do dia", "Paradas de cada consultora no mapa"],
           ["/em-busca", "Clientes em busca", "Recusaram um imóvel e seguem procurando"],
           ["/relatorios", "Relatórios", "Relatório mensal em PDF para a direção"],
+          ["/metas", "Metas", "Meta do mês, realizado e quanto falta no ano"],
           ["/imoveis", "Imóveis", "Desempenho e motivos por imóvel"],
           ["/clientes", "Clientes", "Cadastros e identificação"],
           ["/config/usuarios", "Usuários", "Acessos e e-mails da agenda"],

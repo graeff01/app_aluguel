@@ -92,6 +92,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             { href: "/ao-vivo", label: "Ao vivo", icon: "live" },
             { href: "/rota", label: "Rotas", icon: "route" },
             { href: "/relatorios", label: "Relatórios", icon: "audit" },
+            { href: "/metas", label: "Metas", icon: "dashboard" },
             { href: "/pre-analises", label: "Pré-análises", icon: "clients", badge: preOpen },
             { href: "/propostas", label: "Propostas", icon: "pipeline", badge: propNew },
             { href: "/radar", label: "Radar de clientes", icon: "pulse", badge: radarDue },

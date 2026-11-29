@@ -12,6 +12,13 @@ const STAFF: Audience[] = ["PRE_SERVICE", "MANAGER"];
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-29",
+    title: "Metas da locação",
+    changes: [
+      { text: "Nova tela “Metas”: monte a meta de cada mês (como na planilha), com consultoras e imóveis previstos. Depois do dia 5, informe o realizado do mês que fechou — o app mostra quanto ficou acima ou abaixo e reajusta a meta dos próximos meses para bater o ano. Você recebe um aviso no sino até fazer o fechamento.", who: ["MANAGER"], href: "/metas" },
+    ],
+  },
+  {
     id: "2026-11-24-b",
     title: "Remarcar pela agenda do sistema",
     changes: [

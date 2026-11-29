@@ -25,6 +25,7 @@ import { runRadarRetention } from "@/server/radar";
 import { runAlertRetention } from "@/server/alerts";
 import { sendCaptureMorning } from "@/server/capture";
 import { flushGooglePending } from "@/server/google-pending";
+import { sendGoalClosingReminder } from "@/server/goals";
 import { refreshAreaGeocodes } from "@/server/area-geo";
 import { crawlSiteInventory } from "@/server/site-inventory";
 import { checkVisitListings, watchDemandOnSite } from "@/server/site-watch";
@@ -111,6 +112,7 @@ async function main() {
         await runRadarRetention().catch((e) => log.error("radar_retention.failed", { code: errorCode(e) }));
         await runAlertRetention().catch((e) => log.error("alert_retention.failed", { code: errorCode(e) }));
         await sendCaptureMorning().catch((e) => log.error("capture_morning.failed", { code: errorCode(e) }));
+        await sendGoalClosingReminder().catch((e) => log.error("goal_reminder.failed", { code: errorCode(e) }));
         // Mapa de Canoas: nossos imóveis no site (uma leitura por dia, a partir das 6h) e os bairros no mapa
         // (1 consulta por segundo no serviço público)
         await crawlSiteInventory().catch((e) => log.error("site_inventory.failed", { code: errorCode(e) }));

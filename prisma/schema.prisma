@@ -1381,3 +1381,25 @@ model SiteInventory {
   @@index([areaKey, goneAt])
   @@index([goneAt, lastSeenAt])
 }
+
+/** Meta mensal da locação (preenchida pela gestão a partir da planilha) e o realizado informado no fechamento do mês. */
+model MonthlyGoal {
+  id           String    @id @default(cuid())
+  year         Int
+  /// 1 a 12
+  month        Int
+  /// meta do mês em centavos (a da planilha, antes de redistribuir sobras/faltas)
+  targetCents  Int
+  consultants  Int?
+  /// imóveis locados previstos no mês
+  unitsTarget  Int?
+  /// fechamento: realizado (centavos) e imóveis locados; null = mês ainda não fechado
+  actualCents  Int?
+  unitsActual  Int?
+  note         String?
+  closedAt     DateTime?
+  closedById   String?
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([year, month])
+}
