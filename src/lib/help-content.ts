@@ -368,7 +368,7 @@ export const HELP: HelpTopic[] = [
     steps: [
       "Abra a locação em “Para postar”.",
       "“Copiar resumo” copia o texto pronto (sem dados do cliente).",
-      "Fotos: toque numa foto para baixar ou use “Baixar todas (.zip)” e leve para o Canva.",
+      "Fotos: todas vêm marcadas (toque para tirar uma). “Preparar” e depois “Enviar” abrem o compartilhar do celular: mande direto para o app do Claude, copie ou salve nas fotos. No computador, “Baixar .zip”.",
       "Depois de postar, toque em “Marcar como postado”. Errou? Em “Postadas”, use “Desfazer”.",
     ],
     tips: ["As fotos ficam guardadas mesmo depois que o imóvel sai do site da Auxiliadora."],
@@ -384,7 +384,7 @@ export const FAQ: Faq[] = [
   { q: "Cancelei e o evento continua na agenda Google.", a: "É assim mesmo: ele vai para as 22h do mesmo dia, para as consultoras verem o que caiu. Se o evento foi criado pela consultora, ela precisa arrastar.", who: ["PRE_SERVICE", "MANAGER"] },
   { q: "Mudei algo direto no Google e o app ainda não mostra.", a: "O app lê a agenda a cada 5 minutos (a tela Agenda Google, a cada 1 minuto). A gestão pode tocar em “Sincronizar agora” no Painel.", who: ["PRE_SERVICE", "MANAGER", "CONSULTANT"] },
   { q: "A agenda Google parou de atualizar.", a: "Provavelmente a conexão venceu. Em Integração Google, toque em “Reconectar” com a mesma conta.", who: ["MANAGER", "ADMIN"] },
-  { q: "O imóvel saiu do site. Perdi as fotos?", a: "Não: as fotos são guardadas na locação quando o contrato é assinado. Use “Baixar todas (.zip)”.", who: ["MARKETING"] },
+  { q: "O imóvel saiu do site. Perdi as fotos?", a: "Não: as fotos são guardadas na locação quando o contrato é assinado. Use “Enviar” (celular) ou “Baixar .zip” (computador).", who: ["MARKETING"] },
 ];
 
 const sees = (role: string, who: Audience[]) => who.includes(role as Audience) || (role === "ADMIN" && who.includes("MANAGER"));

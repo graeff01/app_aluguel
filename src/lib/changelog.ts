@@ -12,6 +12,13 @@ const STAFF: Audience[] = ["PRE_SERVICE", "MANAGER"];
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-29-b",
+    title: "Fotos direto para o app",
+    changes: [
+      { text: "Fotos do anúncio sem .zip: marque as que quer, toque em “Preparar” e depois em “Enviar”. Abre o compartilhar do celular: mande direto para o app do Claude (ou outro), copie ou salve nas fotos.", who: ["MARKETING", "MANAGER"], href: "/marketing" },
+    ],
+  },
+  {
     id: "2026-11-29",
     title: "Metas da locação",
     changes: [
