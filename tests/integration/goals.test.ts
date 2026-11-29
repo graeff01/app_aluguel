@@ -26,7 +26,11 @@ describe("metas", () => {
     // ainda não terminou: não fecha
     await expect(closeGoalMonth(u.manager, 2027, 3, { actual: "10.000" }, NOW)).rejects.toMatchObject({ code: "INVALID_STATE" });
     await closeGoalMonth(u.manager, 2027, 1, { actual: "35.000,00", units: "15" }, NOW);
-    await closeGoalMonth(u.manager, 2027, 2, { actual: "32.339,44", units: "12", note: "férias" }, NOW);
+    // data do fechamento: depois do fim do mês e até hoje
+    await expect(closeGoalMonth(u.manager, 2027, 2, { actual: "32.339,44", closedOn: "2027-02-20" }, NOW)).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(closeGoalMonth(u.manager, 2027, 2, { actual: "32.339,44", closedOn: "2027-03-11" }, NOW)).rejects.toMatchObject({ code: "VALIDATION" });
+    await closeGoalMonth(u.manager, 2027, 2, { actual: "32.339,44", units: "12", note: "férias", closedOn: "2027-03-06" }, NOW);
+    expect((await db.monthlyGoal.findUniqueOrThrow({ where: { year_month: { year: 2027, month: 2 } } })).closedAt?.toISOString().slice(0, 10)).toBe("2027-03-06");
     g = await goalYear(u.manager, 2027, NOW);
     expect(g.due).toBeNull();
     expect(g.balanceCents).toBe(-2387924); // R$ 23.879,24 abaixo

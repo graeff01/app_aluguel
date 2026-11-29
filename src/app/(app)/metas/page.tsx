@@ -81,7 +81,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
                   </span>
                 ) : null}
               </p>
-              <CloseMonthForm year={year} month={due.month} />
+              <CloseMonthForm year={year} month={due.month} today={dayKey(now)} />
             </section>
           )}
 
@@ -117,7 +117,10 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
                 <li key={m.month} className={cx("rounded-2xl border bg-surface p-4 shadow-card", m.state === "current" ? "border-accent/40" : "border-line")}>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <p className="w-24 text-[16px] font-bold capitalize">{m.label}</p>
-                    <span className={cx("rounded-full px-2.5 py-0.5 text-[12px] font-bold", st.cls)}>{st.label}</span>
+                    <span className={cx("rounded-full px-2.5 py-0.5 text-[12px] font-bold", st.cls)}>
+                      {st.label}
+                      {m.state === "closed" && m.closedAt ? ` em ${dayKey(m.closedAt).split("-").reverse().slice(0, 2).join("/")}` : ""}
+                    </span>
                     {m.state === "closed" && m.diffCents != null && (
                       <span className={cx("ml-auto text-[14px] font-bold", m.diffCents >= 0 ? "text-good" : "text-bad")}>
                         {signed(m.diffCents)} <span className="font-semibold text-ink-3">({Math.round((m.pct ?? 0) * 100)}%)</span>
@@ -164,7 +167,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
                   {m.note && <p className="mt-2 text-[12px] text-ink-3">“{m.note}”</p>}
                   {(m.state === "closed" || (m.state === "pending" && !(due && due.month === m.month))) && (
                     <div className="mt-2 flex flex-wrap items-start gap-2">
-                      {m.state === "pending" ? <CloseMonthForm year={year} month={m.month} /> : <CloseMonthForm year={year} month={m.month} compact initial={{ actual: m.actualCents, units: m.unitsActual, note: m.note }} />}
+                      {m.state === "pending" ? <CloseMonthForm year={year} month={m.month} today={dayKey(now)} /> : <CloseMonthForm year={year} month={m.month} today={dayKey(now)} compact initial={{ actual: m.actualCents, units: m.unitsActual, note: m.note, closedOn: m.closedAt ? dayKey(m.closedAt) : null }} />}
                     </div>
                   )}
                 </li>

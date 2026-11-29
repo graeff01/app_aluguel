@@ -8,7 +8,8 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
 const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /** Fechamento do mês: realizado (R$), imóveis locados e uma observação. */
-export function CloseMonthForm({ year, month, initial, compact }: { year: number; month: number; initial?: { actual: number | null; units: number | null; note: string | null }; compact?: boolean }) {
+export function CloseMonthForm({ year, month, today, initial, compact }: { year: number; month: number; /** YYYY-MM-DD */ today: string; initial?: { actual: number | null; units: number | null; note: string | null; closedOn?: string | null }; compact?: boolean }) {
+  const min = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const [open, setOpen] = useState(!compact);
   if (!open)
     return (
@@ -22,7 +23,11 @@ export function CloseMonthForm({ year, month, initial, compact }: { year: number
         <>
           <input type="hidden" name="year" value={year} />
           <input type="hidden" name="month" value={month} />
-          <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr_2fr]">
+          <div className="grid gap-3 sm:grid-cols-[1.2fr_1.2fr_0.8fr_2fr]">
+            <label className="block">
+              <span className="mb-1 block text-[13px] font-semibold">Data do fechamento</span>
+              <Input name="closedOn" type="date" required min={min} max={today} defaultValue={initial?.closedOn ?? today} aria-invalid={!!s.fieldErrors?.closedOn} />
+            </label>
             <label className="block">
               <span className="mb-1 block text-[13px] font-semibold">Realizado no mês (R$)</span>
               <Input name="actual" inputMode="decimal" required placeholder="Ex.: 32.342,55" defaultValue={money(initial?.actual)} aria-invalid={!!s.fieldErrors?.actual} />
@@ -38,7 +43,7 @@ export function CloseMonthForm({ year, month, initial, compact }: { year: number
               <Input name="note" maxLength={300} placeholder="Ex.: 2 contratos ficaram para dezembro" defaultValue={initial?.note ?? ""} />
             </label>
           </div>
-          {s.fieldErrors?.actual && <p className="mt-1 text-[13px] font-semibold text-bad">{s.fieldErrors.actual}</p>}
+          {(s.fieldErrors?.actual || s.fieldErrors?.closedOn) && <p className="mt-1 text-[13px] font-semibold text-bad">{s.fieldErrors.actual ?? s.fieldErrors.closedOn}</p>}
           <div className="mt-3 flex gap-2">
             <SubmitButton>Salvar fechamento</SubmitButton>
             {compact && (

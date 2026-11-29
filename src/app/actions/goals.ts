@@ -25,7 +25,7 @@ export async function saveGoalsAction(_: ActionState, fd: FormData): Promise<Act
 /** Fechamento do mês: realizado e imóveis locados. */
 export async function closeGoalMonthAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const s = await runAction(async (a) => {
-    await closeGoalMonth(a, Number(str(fd, "year")), Number(str(fd, "month")), { actual: str(fd, "actual"), units: str(fd, "units"), note: str(fd, "note") });
+    await closeGoalMonth(a, Number(str(fd, "year")), Number(str(fd, "month")), { actual: str(fd, "actual"), units: str(fd, "units"), note: str(fd, "note"), closedOn: str(fd, "closedOn") });
     return "Fechamento salvo: os próximos meses foram reajustados.";
   });
   if (s.ok) revalidatePath("/", "layout");

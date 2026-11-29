@@ -120,7 +120,7 @@ export async function saveGoalTargets(actor: AuthzActor, year: number, rows: { m
 }
 
 /** Fechamento do mês: o realizado (e imóveis locados). Só mês já terminado; pode corrigir depois. */
-export async function closeGoalMonth(actor: AuthzActor, year: number, month: number, input: { actual: string; units?: string; note?: string }, now = new Date()) {
+export async function closeGoalMonth(actor: AuthzActor, year: number, month: number, input: { actual: string; units?: string; note?: string; closedOn?: string }, now = new Date()) {
   assert(canManageGoals(actor));
   const row = await db.monthlyGoal.findUnique({ where: { year_month: { year, month } } });
   if (!row) throw new AppError("VALIDATION", "Este mês não tem meta. Monte as metas do ano primeiro.");
@@ -128,8 +128,13 @@ export async function closeGoalMonth(actor: AuthzActor, year: number, month: num
   if (year > y || (year === y && month >= m)) throw new AppError("INVALID_STATE", "O mês ainda não terminou: o fechamento é depois do dia 5 do mês seguinte.");
   const cents = input.actual.trim() === "0" ? 0 : parseMoney(input.actual);
   if (cents == null) throw new AppError("VALIDATION", "Informe o realizado do mês.", { actual: "Valor inválido. Ex.: 32.342,55" });
+  // data do fechamento informada pela gestão (padrão: hoje); depois do fim do mês e não no futuro
+  const monthEnd = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
+  const closedOn = input.closedOn?.trim() || dayKey(now);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(closedOn) || closedOn < monthEnd || closedOn > dayKey(now)) throw new AppError("VALIDATION", "Confira a data do fechamento.", { closedOn: "Depois do fim do mês e até hoje." });
+  const closedAt = new Date(`${closedOn}T15:00:00Z`);
   await db.$transaction(async (tx) => {
-    await tx.monthlyGoal.update({ where: { id: row.id }, data: { actualCents: cents, unitsActual: int(input.units, 999), note: input.note?.trim().slice(0, 300) || null, closedAt: now, closedById: actor.id } });
+    await tx.monthlyGoal.update({ where: { id: row.id }, data: { actualCents: cents, unitsActual: int(input.units, 999), note: input.note?.trim().slice(0, 300) || null, closedAt, closedById: actor.id } });
     await audit(tx, { actorId: actor.id, action: "goals.month_closed", entityType: "MonthlyGoal", entityId: row.id, changes: { mes: `${year}-${month}`, realizado: cents } });
   });
 }
