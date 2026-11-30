@@ -18,7 +18,7 @@ export function CommercialCloseForm({ month, label, closesOn }: { month: string;
           </label>
           <SubmitButton className="min-h-11">{closesOn ? "Corrigir" : "Salvar"}</SubmitButton>
           <p className="basis-full text-[12px] text-ink-3">
-            {s.fieldErrors?.closesOn ? <span className="font-semibold text-bad">{s.fieldErrors.closesOn}</span> : closesOn ? "Contratos assinados até essa data contam no mês (no painel e aqui)." : "Sem data: vale o mês do calendário. Informe quando o mês fechou (ex.: 05 do mês seguinte)."}
+            {s.fieldErrors?.closesOn ? <span className="font-semibold text-bad">{s.fieldErrors.closesOn}</span> : closesOn ? "Tudo o que foi assinado até essa data conta neste mês (no painel, no Andamento e por consultora)." : "Informe o dia em que o mês fechou (ex.: 05 do mês seguinte): tudo o que foi assinado até ele passa a contar neste mês. Sem data, vale o mês do calendário."}
           </p>
         </>
       )}

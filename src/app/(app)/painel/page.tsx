@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommercialCloseForm } from "../oportunidades/commercial-close";
 import { requireManager } from "@/lib/require";
 import { dashboard, dashboardFilter } from "@/server/queries";
 import { addDays, dayKey, fmt } from "@/lib/time";
@@ -141,6 +142,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Link>
         )}
       </div>
+
+      {/* mês escolhido: a data em que ele fechou define os fechamentos (contratos assinados até ela contam no mês) */}
+      {!pre && d.month && (
+        <div className="-mt-4 mb-8 max-w-2xl">
+          <CommercialCloseForm month={d.month} label={new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d.month}-15T12:00:00Z`))} closesOn={d.closures.closesOn} />
+        </div>
+      )}
 
       {pre ? (
         <PreServiceView data={pre} />
