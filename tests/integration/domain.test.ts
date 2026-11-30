@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { assignVisit, concludeVisit, correctVisitData, createManualVisit, setVisitExcluded } from "@/server/visits";
 import { linkVisitToClient, mergeClients } from "@/server/clients";
 import { updateOpportunity } from "@/server/opportunities";
-import { getVisitDetail, listHistory, listMine, listPending, listToday } from "@/server/queries";
+import { getVisitDetail, listHistory, listMine, listOpportunities, listPending, listToday } from "@/server/queries";
 import { makeUsers, reason, resetDb, leaseInfo } from "../helpers/db";
 
 const NOW = new Date("2026-10-06T18:00:00Z");
@@ -345,5 +345,27 @@ describe("ainda decidindo × negócio", () => {
     expect(await ids()).toEqual([]);
     // no Histórico sem filtro ela continua, com o negócio para a etiqueta "Caiu"
     expect((await listHistory(u.manager, {})).items.find((x) => x.id === v.id)?.opportunity?.status).toBe("LOST");
+  });
+});
+
+describe("Andamento: contratos assinados no mês", () => {
+  it("lista os assinados no mês (assinado ou posse) pela consultora do fechamento, como o painel", async () => {
+    const mk = async (name: string, code: string, closedAt: string, stage: "SIGNED" | "POSSESSION", responsibleId: string, closedResponsibleId: string) => {
+      const client = await db.client.create({ data: { name } });
+      const property = await db.property.create({ data: { code } });
+      return db.opportunity.create({ data: { clientId: client.id, propertyId: property.id, status: "CLOSED_WON", stage, signedAt: new Date(`${closedAt}T00:00:00Z`), closedAt: new Date(`${closedAt}T00:00:00Z`), responsibleId, closedResponsibleId, firstDoneVisitAt: new Date("2026-09-25T15:00:00Z") } });
+    };
+    const out1 = await mk("Talita", "695028", "2026-10-31", "POSSESSION", u.a.id, u.a.id);
+    const out2 = await mk("Aline", "700001", "2026-10-15", "SIGNED", u.a.id, u.a.id); // ainda sem posse
+    const out3 = await mk("Hilário", "700002", "2026-10-20", "POSSESSION", u.b.id, u.a.id); // passou para B depois
+    await mk("Loredana", "856408", "2026-11-25", "POSSESSION", u.a.id, u.a.id); // novembro
+    await mk("Alessandro", "844054", "2026-09-30", "POSSESSION", u.a.id, u.a.id); // setembro
+    const ids = async (f: Parameters<typeof listOpportunities>[1]) => (await listOpportunities(u.manager, f)).map((o) => o.id).sort();
+    const oct = { signedFrom: "2026-10-01", signedTo: "2026-10-31" };
+    expect(await ids({ ...oct, consultantId: u.a.id })).toEqual([out1.id, out2.id, out3.id].sort());
+    expect(await ids({ ...oct, consultantId: u.a.id, status: "POSSESSION" })).toEqual([out1.id, out3.id].sort());
+    expect(await ids({ ...oct, consultantId: u.b.id })).toEqual([]);
+    // "Todas" acha pelo nome em qualquer situação
+    expect((await listOpportunities(u.manager, { status: "ANY", q: "Aline" })).map((o) => o.id)).toEqual([out2.id]);
   });
 });

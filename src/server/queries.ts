@@ -357,16 +357,25 @@ export async function dashboard(actor: AuthzActor, f: DashboardFilter, now = new
 
 // ─────────────── Oportunidades e clientes ───────────────
 
-export async function listOpportunities(actor: AuthzActor, f: { status?: string; consultantId?: string; q?: string }) {
+export async function listOpportunities(actor: AuthzActor, f: { status?: string; consultantId?: string; q?: string; signedFrom?: string; signedTo?: string }) {
   const where: Prisma.OpportunityWhereInput = { ...opportunityScope(actor) };
-  if (f.status === "ALL") {
+  // contratos assinados num período: a mesma conta dos "Fechamentos" do painel (data do fechamento e a consultora
+  // registrada no fechamento), em qualquer etapa depois da assinatura (assinado ou posse)
+  const signed = isDayKey(f.signedFrom) || isDayKey(f.signedTo);
+  if (signed) {
+    where.status = "CLOSED_WON";
+    where.closedAt = { ...(isDayKey(f.signedFrom) ? { gte: new Date(`${f.signedFrom}T00:00:00Z`) } : {}), ...(isDayKey(f.signedTo) ? { lte: new Date(`${f.signedTo}T00:00:00Z`) } : {}) };
+    if (f.status === "SIGNED" || f.status === "POSSESSION") where.stage = f.status;
+  } else if (f.status === "ANY") {
+    // todas as situações (busca por nome)
+  } else if (f.status === "ALL") {
     // quadro: todas as abertas + encerradas nos últimos 30 dias
     where.OR = [{ status: { in: ["FOLLOW_UP", "DOCS_REVIEW"] } }, { updatedAt: { gte: new Date(Date.now() - 30 * 86400_000) } }];
   } else if (f.status === "OPEN" || !f.status) where.status = { in: ["FOLLOW_UP", "DOCS_REVIEW"] };
   else if (["FOLLOW_UP", "DOCS_REVIEW", "CLOSED_WON", "LOST"].includes(f.status)) where.status = f.status as never;
   else if (f.status === "FOLLOW") Object.assign(where, { stage: null, status: { in: ["FOLLOW_UP", "DOCS_REVIEW"] } });
   else if ((DEAL_STAGES as readonly string[]).includes(f.status)) Object.assign(where, { stage: f.status, status: { not: "LOST" } });
-  if (f.consultantId && hasGlobalView(actor)) where.responsibleId = f.consultantId;
+  if (f.consultantId && hasGlobalView(actor)) Object.assign(where, signed ? { closedResponsibleId: f.consultantId } : { responsibleId: f.consultantId });
   if (f.q?.trim()) where.AND = [{ OR: [{ client: { name: { contains: f.q.trim(), mode: "insensitive" } } }, { property: { code: { contains: f.q.trim() } } }] }];
   return db.opportunity.findMany({
     where,
@@ -378,7 +387,7 @@ export async function listOpportunities(actor: AuthzActor, f: { status?: string;
       events: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       visits: { orderBy: { scheduledStart: "desc" }, take: 1, select: { scheduledStart: true } },
     },
-    orderBy: { updatedAt: "desc" },
+    orderBy: signed ? { closedAt: "asc" } : { updatedAt: "desc" },
     take: 300,
   });
 }

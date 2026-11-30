@@ -20,7 +20,16 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
   const board = sp.vista === "quadro";
   const settings = await getSettings();
   const now = Date.now();
-  const opps = await listOpportunities(actor, { status: board ? "ALL" : sp.situacao, consultantId: sp.consultora, q: sp.q });
+  // "Contrato assinado em" (mês) ou período vindo do painel (de/ate): mesma conta dos Fechamentos
+  const signedMonth = /^\d{4}-\d{2}$/.test(sp.assinado ?? "") ? sp.assinado! : null;
+  const monthLast = (k: string) => {
+    const [yy, mm] = k.split("-").map(Number);
+    return `${k}-${String(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).padStart(2, "0")}`;
+  };
+  const signedFrom = signedMonth ? `${signedMonth}-01` : sp.de;
+  const signedTo = signedMonth ? monthLast(signedMonth) : sp.ate;
+  const bySigned = !board && !!(signedFrom || signedTo);
+  const opps = await listOpportunities(actor, { status: board ? "ALL" : sp.situacao, consultantId: sp.consultora, q: sp.q, ...(bySigned ? { signedFrom, signedTo } : {}) });
   const withIdle = opps.map((o) => {
     const last = lastActivityOf(o);
     const idleDays = Math.floor((now - last.getTime()) / 86400_000);
@@ -43,7 +52,14 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
     for (const [k, v] of Object.entries(over)) v === null ? p.delete(k) : p.set(k, v);
     return `?${p}`;
   };
-  const activeFilters = [sp.situacao && sp.situacao !== "OPEN", sp.consultora, sp.q, sp.paradas].filter(Boolean).length;
+  const activeFilters = [sp.situacao && sp.situacao !== "OPEN", sp.consultora, sp.q, sp.paradas, bySigned].filter(Boolean).length;
+  // últimos 12 meses para o filtro do contrato
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - 1 - i, 15));
+    const k = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    return { k, label: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(d) };
+  });
+  const signedLabel = signedMonth ? months.find((x) => x.k === signedMonth)?.label ?? signedMonth : signedFrom || signedTo ? `${signedFrom ? fmt.date(new Date(`${signedFrom}T15:00:00Z`)) : "…"} a ${signedTo ? fmt.date(new Date(`${signedTo}T15:00:00Z`)) : "…"}` : null;
   const cards: BoardCard[] = withIdle.map((o) => ({
     id: o.id,
     version: o.version,
@@ -113,6 +129,8 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
             <Field label="Situação" htmlFor="situacao">
               <Select id="situacao" name="situacao" defaultValue={sp.situacao ?? "OPEN"}>
                 <option value="OPEN">Abertas</option>
+                <option value="ANY">Todas</option>
+                <option value="CLOSED_WON">Fechados (assinado ou posse)</option>
                 <option value="FOLLOW">{FOLLOW_UP_LABEL}</option>
                 {DEAL_STAGES.map((s) => (
                   <option key={s} value={s}>
@@ -135,6 +153,18 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
               </Select>
             </Field>
           )}
+          {!board && (
+            <Field label="Contrato assinado em" htmlFor="assinado" hint="Mesma conta dos Fechamentos do painel.">
+              <Select id="assinado" name="assinado" defaultValue={signedMonth ?? ""}>
+                <option value="">Qualquer data</option>
+                {months.map((x) => (
+                  <option key={x.k} value={x.k} className="capitalize">
+                    {x.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           <Field label="Cliente ou imóvel" htmlFor="q">
             <Input id="q" name="q" defaultValue={sp.q} type="search" />
           </Field>
@@ -151,6 +181,13 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
         </form>
       </details>
 
+      {!board && (
+        <p className="mb-3 text-right text-[14px] text-ink-2" aria-live="polite">
+          <strong className="num text-[16px] text-ink">{list.length}</strong>{" "}
+          {bySigned ? `contrato${list.length === 1 ? "" : "s"} assinado${list.length === 1 ? "" : "s"} em ${signedLabel}` : `oportunidade${list.length === 1 ? "" : "s"}`}
+          {sp.consultora ? ` · ${consultants.find((c) => c.id === sp.consultora)?.name.split(" ")[0] ?? ""}` : ""}
+        </p>
+      )}
       {board ? (
         <Board cards={sp.paradas ? cards.filter((c) => c.stale) : cards} />
       ) : list.length === 0 ? (
@@ -167,6 +204,7 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
                       Imóvel {o.property.code} · ciclo {o.cycle} · {o._count.visits} visita{o._count.visits === 1 ? "" : "s"}
                     </p>
                     <p className="text-sm text-ink-3">
+                      {o.status === "CLOSED_WON" && o.closedAt ? <strong className="font-semibold text-good">Contrato assinado em {fmt.date(new Date(o.closedAt.getTime() + 15 * 3600_000))} · </strong> : null}
                       1ª visita {fmt.date(o.firstDoneVisitAt)} · {o.responsible?.name ?? "sem responsável"}
                     </p>
                   </div>

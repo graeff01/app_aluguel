@@ -12,6 +12,13 @@ const STAFF: Audience[] = ["PRE_SERVICE", "MANAGER"];
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-30",
+    title: "Andamento: contratos assinados no mês",
+    changes: [
+      { text: "No Andamento, filtro “Contrato assinado em” (mês): traz todos os contratos assinados no mês, em “Contrato assinado” ou “Posse”, pela consultora da assinatura — a mesma conta dos Fechamentos do painel. O cartão mostra a data do contrato e o total aparece acima da lista. Novas situações “Todas” e “Fechados”.", who: ["MANAGER"], href: "/oportunidades" },
+    ],
+  },
+  {
     id: "2026-11-29-b",
     title: "Fotos direto para o app",
     changes: [
