@@ -564,6 +564,26 @@ describe("fluxo pós-visita", () => {
     expect(f.vgl).toMatchObject({ totalCents: 220000, contracts: 1, lease: 1 });
   });
 
+  it("assinado por engano: volta para Em acompanhamento (com motivo), desfaz a assinatura sem contar como caiu; gestão corrige a data do contrato", async () => {
+    const { moveDealStage, correctSignedDate } = await import("@/server/deal-flow");
+    const o = await ready();
+    const go = async (input: Record<string, unknown>) => moveDealStage(u.a, o.id, { expectedVersion: await ver(o.id), ...input } as never, NOW);
+    await expect(go({ to: "FOLLOW", note: "x" })).rejects.toMatchObject({ code: "INVALID_STATE" }); // já está em acompanhamento
+    await go({ to: "SIGNED", signedAt: "2026-10-13", dealType: "LEASE", contractValue: "2.200,00", ...(await leaseInfo()) });
+    expect(await db.leasePost.count({ where: { opportunityId: o.id } })).toBe(1);
+
+    // gestão corrige a data (mês em que conta), sem mexer na etapa
+    await expect(correctSignedDate(u.a, o.id, { date: "2026-10-03" }, NOW)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await correctSignedDate(u.manager, o.id, { date: "2026-10-03", note: "lançado com a data da atualização" }, NOW);
+    expect(await db.opportunity.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ stage: "SIGNED", status: "CLOSED_WON", closedAt: new Date("2026-10-03T00:00:00Z"), signedAt: new Date("2026-10-03T00:00:00Z") });
+
+    await expect(go({ to: "FOLLOW" })).rejects.toMatchObject({ code: "VALIDATION" }); // pede o motivo
+    await go({ to: "FOLLOW", note: "Cliente fechou outro imóvel; este foi marcado por engano" });
+    expect(await db.opportunity.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ stage: null, status: "FOLLOW_UP", closedAt: null, closedResponsibleId: null, signedAt: null, lostAt: null });
+    expect(await db.leasePost.count({ where: { opportunityId: o.id } })).toBe(0); // não postado ainda: sai do marketing
+    await expect(correctSignedDate(u.manager, o.id, { date: "2026-10-03" }, NOW)).rejects.toMatchObject({ code: "INVALID_STATE" });
+  });
+
   it("caiu: pede motivo e observação, registra a etapa; voltar a situação pede o porquê; consultora só mexe no que é dela", async () => {
     const { moveDealStage, dealFunnel } = await import("@/server/deal-flow");
     const o = await ready();

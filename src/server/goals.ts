@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { AppError } from "@/lib/errors";
 import { assert, hasGlobalView, type AuthzActor } from "@/lib/authz";
-import { dayKey, startOfDayInTz } from "@/lib/time";
+import { dateOnlyFromKey, dayKey, startOfDayInTz } from "@/lib/time";
 import { parseMoney } from "./pre-analysis";
 import { sendAlerts } from "./alerts";
 
@@ -136,6 +136,9 @@ export async function closeGoalMonth(actor: AuthzActor, year: number, month: num
   await db.$transaction(async (tx) => {
     await tx.monthlyGoal.update({ where: { id: row.id }, data: { actualCents: cents, unitsActual: int(input.units, 999), note: input.note?.trim().slice(0, 300) || null, closedAt, closedById: actor.id } });
     await audit(tx, { actorId: actor.id, action: "goals.month_closed", entityType: "MonthlyGoal", entityId: row.id, changes: { mes: `${year}-${month}`, realizado: cents } });
+    // a data do fechamento também é o fechamento comercial do mês (contratos assinados até ela contam no mês)
+    const key = `${year}-${String(month).padStart(2, "0")}`;
+    if (closedOn <= `${monthEnd.slice(0, 7)}-20`) await tx.commercialClose.upsert({ where: { month: key }, update: { closesOn: dateOnlyFromKey(closedOn), updatedById: actor.id }, create: { month: key, closesOn: dateOnlyFromKey(closedOn), updatedById: actor.id } });
   });
 }
 

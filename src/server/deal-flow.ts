@@ -10,13 +10,14 @@ import { AppError, notFound } from "@/lib/errors";
 import { assert, canUpdateOpportunity, canViewOpportunity, hasGlobalView, type AuthzActor } from "@/lib/authz";
 import { getSettings } from "@/lib/settings";
 import { dateOnlyFromKey, dayKey, isDayKey } from "@/lib/time";
-import { DEAL_STAGES, STAGE_LABEL, coarseStatus, stageIndex, type Stage } from "@/lib/deal-stages";
+import { DEAL_STAGES, FOLLOW_UP_LABEL, STAGE_LABEL, coarseStatus, stageIndex, type Stage } from "@/lib/deal-stages";
 import { parseMoney } from "./pre-analysis";
 import { notifyMarketing } from "./opportunities";
 
 export type StageInput = {
   expectedVersion: number;
-  to: Stage | "FELL";
+  /** FOLLOW: volta para "Em acompanhamento" (antes de qualquer etapa), ex.: assinatura marcada por engano */
+  to: Stage | "FELL" | "FOLLOW";
   note?: string;
   proposedRent?: string;
   intendedGuarantee?: string;
@@ -137,7 +138,7 @@ export async function moveDealStage(actor: AuthzActor, oppId: string, input: Sta
     if (!(input.note ?? "").trim()) errors.note = "Descreva o que aconteceu.";
     if (r) summary.push(`Motivo: ${r.label}`);
     Object.assign(data, { lostReasonId: r?.id, lostNote: (input.note ?? "").trim() });
-  } else if (to !== "ANALYSIS") {
+  } else if (to !== "ANALYSIS" && to !== "FOLLOW") {
     throw new AppError("VALIDATION", "Situação inválida.");
   }
   if (Object.keys(errors).length) throw new AppError("VALIDATION", "Revise os campos destacados.", errors);
@@ -151,14 +152,18 @@ export async function moveDealStage(actor: AuthzActor, oppId: string, input: Sta
     const fromStage = opp.stage as Stage | null;
     const lost = opp.status === "LOST";
     if (to === "FELL" && lost) throw new AppError("INVALID_STATE", "Este negócio já está como Caiu.");
-    if (to !== "FELL" && !lost && to === fromStage) throw new AppError("INVALID_STATE", "O negócio já está nesta situação.");
+    if (to !== "FELL" && !lost && (to === "FOLLOW" ? fromStage === null : to === fromStage)) throw new AppError("INVALID_STATE", "O negócio já está nesta situação.");
     // voltar uma etapa (ou reabrir o que caiu) é correção: pede o porquê
-    const back = to !== "FELL" && (lost || stageIndex(to) < stageIndex(fromStage));
+    const back = to === "FOLLOW" || (to !== "FELL" && (lost || stageIndex(to) < stageIndex(fromStage)));
     if (back && !(input.note ?? "").trim()) throw new AppError("VALIDATION", "Diga o motivo de voltar a situação.", { note: "Obrigatório para voltar." });
 
     const update: Record<string, unknown> = { ...data, version: { increment: 1 }, stageChangedAt: now };
     if (to === "FELL") Object.assign(update, { status: "LOST", lostAt: now, lostOrigin: "LATER", lostStage: fromStage, closedAt: null, closedResponsibleId: null });
-    else {
+    else if (to === "FOLLOW") {
+      // de volta ao acompanhamento: sai de qualquer etapa e desfaz a assinatura (não conta como fechamento nem como caiu)
+      Object.assign(update, { stage: null, status: "FOLLOW_UP", closedAt: null, closedResponsibleId: null, signedAt: null, dealType: null, contractValueCents: null });
+      if (lost) Object.assign(update, { lostAt: null, lostOrigin: null, lostReasonId: null, lostNote: null, lostStage: null });
+    } else {
       Object.assign(update, { stage: to, status: coarseStatus(to) });
       if (lost) Object.assign(update, { lostAt: null, lostOrigin: null, lostReasonId: null, lostNote: null, lostStage: null });
       if (to === "SIGNED") update.closedResponsibleId = opp.responsibleId ?? actor.id;
@@ -169,9 +174,9 @@ export async function moveDealStage(actor: AuthzActor, oppId: string, input: Sta
       data: {
         opportunityId: oppId,
         fromStatus: opp.status,
-        toStatus: to === "FELL" ? "LOST" : coarseStatus(to),
+        toStatus: to === "FELL" ? "LOST" : to === "FOLLOW" ? "FOLLOW_UP" : coarseStatus(to),
         fromStage,
-        toStage: to === "FELL" ? null : to,
+        toStage: to === "FELL" || to === "FOLLOW" ? null : to,
         note: [summary.join(" · "), (input.note ?? "").trim()].filter(Boolean).join(" — ") || null,
         authorId: actor.id,
       },
@@ -184,11 +189,32 @@ export async function moveDealStage(actor: AuthzActor, oppId: string, input: Sta
       await tx.leasePost.upsert({ where: { opportunityId: oppId }, update: { ...lease, createdById: actor.id, createdAt: now, postedAt: null, postedById: null }, create: { opportunityId: oppId, ...lease, createdById: actor.id } });
       return { notify: true };
     }
-    if (coarseStatus(fromStage) === "CLOSED_WON" && (to === "FELL" || coarseStatus(to) !== "CLOSED_WON")) await tx.leasePost.deleteMany({ where: { opportunityId: oppId, postedAt: null } });
+    if (coarseStatus(fromStage) === "CLOSED_WON" && (to === "FELL" || to === "FOLLOW" || coarseStatus(to) !== "CLOSED_WON")) await tx.leasePost.deleteMany({ where: { opportunityId: oppId, postedAt: null } });
     return { notify: false };
   });
   if (result.notify) await notifyMarketing(oppId).catch(() => undefined);
-  return { to, label: to === "FELL" ? "Caiu" : STAGE_LABEL[to] };
+  return { to, label: to === "FELL" ? "Caiu" : to === "FOLLOW" ? FOLLOW_UP_LABEL : STAGE_LABEL[to] };
+}
+
+/**
+ * Gestão corrige a data do contrato de um negócio fechado (ex.: a consultora pôs a data em que atualizou, não a da
+ * assinatura): muda o mês em que ele conta nos fechamentos, sem mexer na etapa.
+ */
+export async function correctSignedDate(actor: AuthzActor, oppId: string, input: { date: string; note?: string }, now = new Date()) {
+  assert(hasGlobalView(actor));
+  if (!isDayKey(input.date) || input.date > dayKey(now)) throw new AppError("VALIDATION", "Data inválida.", { signedAt: "A data não pode ser futura." });
+  const note = (input.note ?? "").trim().slice(0, 300);
+  return db.$transaction(async (tx) => {
+    const opp = await tx.opportunity.findUnique({ where: { id: oppId } });
+    if (!opp) throw notFound();
+    if (opp.status !== "CLOSED_WON") throw new AppError("INVALID_STATE", "Só negócio fechado (contrato assinado) tem data de contrato.");
+    const before = opp.closedAt ? dayKey(new Date(opp.closedAt.getTime() + 12 * 3600_000)) : null;
+    const d = dateOnlyFromKey(input.date);
+    await tx.opportunity.update({ where: { id: oppId }, data: { signedAt: d, closedAt: d, version: { increment: 1 } } });
+    const br = (k: string | null) => (k ? k.split("-").reverse().join("/") : "—");
+    await tx.opportunityEvent.create({ data: { opportunityId: oppId, fromStatus: opp.status, toStatus: opp.status, fromStage: opp.stage, toStage: null, isNote: true, note: `Data do contrato corrigida: ${br(before)} → ${br(input.date)}${note ? ` — ${note}` : ""}`, authorId: actor.id, createdAt: now } });
+    await audit(tx, { actorId: actor.id, action: "deal.signed_date_corrected", entityType: "Opportunity", entityId: oppId, changes: { de: before, para: input.date } });
+  });
 }
 
 /**

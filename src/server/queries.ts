@@ -8,6 +8,7 @@ import { notFound } from "@/lib/errors";
 import { canViewVisit, hasGlobalView, opportunityScope, visitScope, type AuthzActor } from "@/lib/authz";
 import { getSettings } from "@/lib/settings";
 import { addDays, dateOnlyKey, dayKey, endOfDayInTz, isDayKey, startOfDayInTz } from "@/lib/time";
+import { commercialRange, wholeMonthOf } from "./commercial-month";
 import { computeMetrics, type MetricOpportunity, type MetricVisit } from "@/lib/metrics";
 import type { VisitStatus } from "@/generated/prisma/enums";
 import { withRevisits, type Revisit } from "./revisits";
@@ -296,6 +297,9 @@ const METRIC_VISIT_SELECT = { id: true, status: true, evaluation: true, schedule
 
 export async function dashboard(actor: AuthzActor, f: DashboardFilter, now = new Date()) {
   const { from, to, consultantId, propertyCode } = dashboardFilter(actor, f, now);
+  // período de um mês: os fechamentos seguem o mês comercial (ex.: outubro = 06/10 a 05/11)
+  const month = wholeMonthOf(from, to);
+  const closures = month ? await commercialRange(month) : { from, to, closed: false, closesOn: null };
   // período anterior de mesmo tamanho e 8 semanas (segunda a domingo) terminando na semana de `to`
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 86400_000) + 1;
   const prevTo = addDays(from, -1);
@@ -317,7 +321,7 @@ export async function dashboard(actor: AuthzActor, f: DashboardFilter, now = new
         ...opportunityScope(actor),
         OR: [
           { firstDoneVisitAt: { gte: startOfDayInTz(from), lt: endOfDayInTz(to) } },
-          { closedAt: { gte: new Date(from + "T00:00:00Z"), lte: new Date(to + "T00:00:00Z") } },
+          { closedAt: { gte: new Date(closures.from + "T00:00:00Z"), lte: new Date(closures.to + "T00:00:00Z") } },
           { lostAt: { gte: startOfDayInTz(from), lt: endOfDayInTz(to) } },
           { status: { in: ["FOLLOW_UP", "DOCS_REVIEW"] } },
         ],
@@ -333,7 +337,7 @@ export async function dashboard(actor: AuthzActor, f: DashboardFilter, now = new
 
   const visits: MetricVisit[] = visitsRaw.map((v) => ({ ...v, clientIdentity: v.client?.identityStatus ?? null }));
   const opps: MetricOpportunity[] = oppsRaw.map((o) => ({ ...o, propertyCode: o.property.code }));
-  const base = { from, to, now, resultsStartDate: dateOnlyKey(settings.resultsStartDate), propertyCode };
+  const base = { from, to, now, resultsStartDate: dateOnlyKey(settings.resultsStartDate), propertyCode, closuresFrom: closures.from, closuresTo: closures.to };
   const metrics = computeMetrics(visits, opps, { ...base, consultantId });
   // visão da equipe (para comparação na visão individual) e métricas por consultora
   const team = consultantId ? computeMetrics(visits, opps, { ...base, consultantId: null }) : metrics;
@@ -352,7 +356,7 @@ export async function dashboard(actor: AuthzActor, f: DashboardFilter, now = new
     const wm = computeMetrics(weekVisits, [], { ...base, from: wFrom, to: wTo, consultantId });
     return { from: wFrom, to: wTo, scheduled: wm.totals.scheduled, done: wm.totals.done, positive: wm.evaluations.positive, positiveRate: wm.positiveRate, coverage: wm.coverage, awaiting: wm.totals.awaiting, future: wFrom > dayKey(now) };
   });
-  return { from, to, consultantId, propertyCode, metrics, team, perConsultant, weekly, previous: { from: prevFrom, to: prevTo, totals: previous.totals, positiveRate: previous.positiveRate }, reasons, users, settings };
+  return { from, to, consultantId, propertyCode, closures, month, metrics, team, perConsultant, weekly, previous: { from: prevFrom, to: prevTo, totals: previous.totals, positiveRate: previous.positiveRate }, reasons, users, settings };
 }
 
 // ─────────────── Oportunidades e clientes ───────────────

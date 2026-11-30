@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ActionForm, FieldError, SubmitButton } from "@/components/action-form";
 import { Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { dealStageAction } from "@/app/actions/visits";
-import { DEAL_STAGES, FELL_LABEL, STAGE_HINT, STAGE_LABEL, stageIndex, type Stage } from "@/lib/deal-stages";
+import { DEAL_STAGES, FELL_LABEL, FOLLOW_UP_LABEL, STAGE_HINT, STAGE_LABEL, stageIndex, type Stage } from "@/lib/deal-stages";
 
 type Item = { id: string; label: string };
 type Props = {
@@ -29,9 +29,10 @@ const Chips = ({ name, items, defaults = [] }: { name: string; items: Item[]; de
 /** Atualizar a situação: pede só o que a etapa registra. */
 export function DealForm({ opp, lists, suggested, today, initialTo, canManageLists }: Props) {
   const next = opp.lost ? (opp.stage ?? "NEGOTIATION") : (DEAL_STAGES[stageIndex(opp.stage) + 1] ?? "FELL");
-  const options = [...DEAL_STAGES.filter((s) => opp.lost || s !== opp.stage), ...(opp.lost ? [] : (["FELL"] as const))];
+  // "Em acompanhamento": voltar para antes de qualquer etapa (ex.: assinatura marcada por engano)
+  const options = [...(opp.stage !== null || opp.lost ? (["FOLLOW"] as const) : []), ...DEAL_STAGES.filter((s) => opp.lost || s !== opp.stage), ...(opp.lost ? [] : (["FELL"] as const))];
   const [to, setTo] = useState<string>(initialTo && (options as string[]).includes(initialTo) ? initialTo : next);
-  const back = to !== "FELL" && (opp.lost || stageIndex(to as Stage) < stageIndex(opp.stage));
+  const back = to === "FOLLOW" || (to !== "FELL" && (opp.lost || stageIndex(to as Stage) < stageIndex(opp.stage)));
   const date = (name: string, label: string, required = true, max: string | undefined = today) => (
     <Field label={label} htmlFor={name}>
       <Input id={name} name={name} type="date" max={max} defaultValue={required ? today : undefined} required={required} />
@@ -66,12 +67,13 @@ export function DealForm({ opp, lists, suggested, today, initialTo, canManageLis
             <Select id="to" name="to" value={to} onChange={(e) => setTo(e.target.value)}>
               {options.map((o) => (
                 <option key={o} value={o}>
-                  {o === "FELL" ? `${FELL_LABEL} (cliente desistiu ou o contrato caiu)` : `${stageIndex(o) + 1}. ${STAGE_LABEL[o]}`}
+                  {o === "FELL" ? `${FELL_LABEL} (cliente desistiu ou o contrato caiu)` : o === "FOLLOW" ? `${FOLLOW_UP_LABEL} (voltar para depois da visita)` : `${stageIndex(o) + 1}. ${STAGE_LABEL[o]}`}
                 </option>
               ))}
             </Select>
           </Field>
-          {to !== "FELL" && <p className="-mt-2 mb-4 text-[13px] text-ink-3">{STAGE_HINT[to as Stage]}</p>}
+          {to !== "FELL" && to !== "FOLLOW" && <p className="-mt-2 mb-4 text-[13px] text-ink-3">{STAGE_HINT[to as Stage]}</p>}
+          {to === "FOLLOW" && <p className="-mt-2 mb-4 text-[13px] text-ink-3">O negócio sai das etapas e volta a “{FOLLOW_UP_LABEL}”. Se estava assinado, a assinatura é desfeita: não conta como fechamento nem como “Caiu”.</p>}
 
           <div className="grid gap-x-4 sm:grid-cols-2">
             {to === "NEGOTIATION" && (

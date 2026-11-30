@@ -10,7 +10,7 @@ import { createVisitEventInGoogle, rescheduleVisit } from "@/server/reschedule";
 import { cancelOldEvent } from "@/server/google-write";
 import { createStaffVisit } from "@/server/staff-visit";
 import { staffEditVisit } from "@/server/staff-edit";
-import { moveDealStage, addDealNote } from "@/server/deal-flow";
+import { moveDealStage, addDealNote, correctSignedDate } from "@/server/deal-flow";
 import { setPresence } from "@/server/presence";
 import { followUpAction } from "@/server/followups";
 import { refreshPropertyNow } from "@/server/property-preview";
@@ -334,6 +334,21 @@ export async function createStaffVisitAction(_: ActionState, fd: FormData): Prom
 }
 
 /** Fluxo pós-visita: muda a situação do negócio (com os dados da etapa). */
+/** Gestão corrige a data do contrato de um negócio fechado. */
+export async function signedDateAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = str(fd, "oppId");
+  const s = await runAction(async (a) => {
+    await correctSignedDate(a, id, { date: str(fd, "signedAt"), note: str(fd, "note") });
+    return "Data do contrato corrigida: o fechamento já conta no mês certo.";
+  });
+  if (s.ok) {
+    revalidatePath(`/oportunidades/${id}`);
+    revalidatePath("/oportunidades");
+    revalidatePath("/painel");
+  }
+  return s;
+}
+
 /** Atualização do negócio sem mudar de etapa (fica no histórico). */
 export async function dealNoteAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const id = str(fd, "oppId");

@@ -54,6 +54,9 @@ export type MetricParams = {
   resultsStartDate: string; // YYYY-MM-DD
   consultantId?: string | null;
   propertyCode?: string | null;
+  /** período dos fechamentos, se diferente (mês comercial: ex. 06/10 a 05/11) */
+  closuresFrom?: string;
+  closuresTo?: string;
 };
 
 export type Rate = { num: number; den: number; value: number | null };
@@ -177,7 +180,7 @@ export function computeMetrics(visitsAll: MetricVisit[], oppsAll: MetricOpportun
     (o) =>
       o.status === "CLOSED_WON" &&
       o.closedAt &&
-      inRange(dateOnlyKey(o.closedAt), p.from, p.to) &&
+      inRange(dateOnlyKey(o.closedAt), p.closuresFrom ?? p.from, p.closuresTo ?? p.to) &&
       (!p.consultantId || o.closedResponsibleId === p.consultantId),
   );
   const todayKey = dayKey(p.now);

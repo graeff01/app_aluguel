@@ -12,6 +12,15 @@ const STAFF: Audience[] = ["PRE_SERVICE", "MANAGER"];
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-11-30-b",
+    title: "Fechamento comercial do mês",
+    changes: [
+      { text: "Informe quando o mês fechou (ex.: outubro fechou em 05/11): no Andamento, escolha “Contrato assinado em” e preencha “Fechamento de outubro” (ou use a data do fechamento em Metas). Os contratos assinados até essa data contam no mês — no painel (Mês passado / Este mês) e no Andamento.", who: ["MANAGER"], href: "/oportunidades" },
+      { text: "No negócio fechado, “Data do contrato”: corrija a data da assinatura (muda o mês em que conta) sem mexer na etapa.", who: ["MANAGER"] },
+      { text: "Negócio marcado em uma etapa por engano (ex.: contrato assinado de outro imóvel)? Em “Mudar de etapa”, escolha “Em acompanhamento” e diga o motivo: volta para depois da visita, sem contar como “Caiu”.", who: ["MANAGER", "CONSULTANT"] },
+    ],
+  },
+  {
     id: "2026-11-30",
     title: "Andamento: contratos assinados no mês",
     changes: [

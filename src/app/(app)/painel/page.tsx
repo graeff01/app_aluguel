@@ -292,7 +292,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             empty="Nenhuma visita realizada no período."
           />
           <div className="grid grid-cols-3 gap-3">
-            <StatTile label="Fechamentos" value={m.closures.count} detail="pela data do fechamento" href={`/oportunidades?situacao=CLOSED_WON&de=${d.from}&ate=${d.to}${f.consultantId ? `&consultora=${f.consultantId}` : ""}`} />
+            <StatTile
+              label="Fechamentos"
+              value={m.closures.count}
+              detail={d.month ? `${d.closures.from.split("-").reverse().slice(0, 2).join("/")} a ${d.closures.to.split("-").reverse().slice(0, 2).join("/")} · ${d.closures.closed ? "mês comercial" : "fechamento do mês não informado"}` : "pela data do fechamento"}
+              href={d.month ? `/oportunidades?situacao=CLOSED_WON&assinado=${d.month}${f.consultantId ? `&consultora=${f.consultantId}` : ""}` : `/oportunidades?situacao=CLOSED_WON&de=${d.closures.from}&ate=${d.closures.to}${f.consultantId ? `&consultora=${f.consultantId}` : ""}`}
+            />
             <StatTile label="Acompanhamento" value={m.openOpportunities.followUp} href="/oportunidades?situacao=FOLLOW_UP" />
             <StatTile label="Documentação" value={m.openOpportunities.docsReview} href="/oportunidades?situacao=DOCS_REVIEW" />
           </div>

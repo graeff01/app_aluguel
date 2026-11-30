@@ -1403,3 +1403,12 @@ model MonthlyGoal {
 
   @@unique([year, month])
 }
+
+/** Fechamento comercial do mês (ex.: outubro fechou em 05/11): contratos assinados até essa data contam no mês. */
+model CommercialClose {
+  /// "YYYY-MM"
+  month       String   @id
+  closesOn    DateTime @db.Date
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}

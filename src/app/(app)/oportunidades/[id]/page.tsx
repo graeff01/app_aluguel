@@ -14,6 +14,7 @@ import { VisitCard } from "@/components/visit-card";
 import { TransferForm } from "./forms";
 import { DealForm } from "./deal-form";
 import { DealNoteForm } from "./note-form";
+import { SignedDateForm } from "./signed-date-form";
 
 export const metadata = { title: "Negócio" };
 
@@ -146,6 +147,11 @@ export default async function OppPage({ params, searchParams }: { params: Promis
             initialTo={para}
             canManageLists={global}
           />
+        </Section>
+      )}
+      {global && opp.status === "CLOSED_WON" && (
+        <Section title="Data do contrato" hint="Define em que mês o fechamento conta (painel, Andamento e metas).">
+          <SignedDateForm oppId={opp.id} current={opp.closedAt ? dayKey(new Date(opp.closedAt.getTime() + 12 * 3600_000)) : null} today={dayKey(new Date())} />
         </Section>
       )}
       {global && (

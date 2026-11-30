@@ -10,6 +10,8 @@ import { dealFunnel } from "@/server/deal-flow";
 import { DEAL_STAGES, FELL_LABEL, FOLLOW_UP_LABEL, STAGE_LABEL, fellInDeal, situationLabel } from "@/lib/deal-stages";
 import { Badge, Empty, Field, Input, PageHeader, Segmented, Select } from "@/components/ui";
 import { Board, type BoardCard } from "./board";
+import { commercialRange } from "@/server/commercial-month";
+import { CommercialCloseForm } from "./commercial-close";
 
 export const metadata = { title: "Andamento" };
 
@@ -22,12 +24,10 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
   const now = Date.now();
   // "Contrato assinado em" (mês) ou período vindo do painel (de/ate): mesma conta dos Fechamentos
   const signedMonth = /^\d{4}-\d{2}$/.test(sp.assinado ?? "") ? sp.assinado! : null;
-  const monthLast = (k: string) => {
-    const [yy, mm] = k.split("-").map(Number);
-    return `${k}-${String(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).padStart(2, "0")}`;
-  };
-  const signedFrom = signedMonth ? `${signedMonth}-01` : sp.de;
-  const signedTo = signedMonth ? monthLast(signedMonth) : sp.ate;
+  // mês comercial (ex.: outubro = 06/10 a 05/11), se a gestão informou o fechamento; senão, o mês do calendário
+  const commercial = signedMonth ? await commercialRange(signedMonth) : null;
+  const signedFrom = commercial ? commercial.from : sp.de;
+  const signedTo = commercial ? commercial.to : sp.ate;
   const bySigned = !board && !!(signedFrom || signedTo);
   const opps = await listOpportunities(actor, { status: board ? "ALL" : sp.situacao, consultantId: sp.consultora, q: sp.q, ...(bySigned ? { signedFrom, signedTo } : {}) });
   const withIdle = opps.map((o) => {
@@ -59,7 +59,8 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
     const k = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
     return { k, label: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(d) };
   });
-  const signedLabel = signedMonth ? months.find((x) => x.k === signedMonth)?.label ?? signedMonth : signedFrom || signedTo ? `${signedFrom ? fmt.date(new Date(`${signedFrom}T15:00:00Z`)) : "…"} a ${signedTo ? fmt.date(new Date(`${signedTo}T15:00:00Z`)) : "…"}` : null;
+  const br = (k: string) => k.split("-").reverse().slice(0, 2).join("/");
+  const signedLabel = signedMonth ? `${months.find((x) => x.k === signedMonth)?.label ?? signedMonth} (${br(signedFrom!)} a ${br(signedTo!)})` : signedFrom || signedTo ? `${signedFrom ? fmt.date(new Date(`${signedFrom}T15:00:00Z`)) : "…"} a ${signedTo ? fmt.date(new Date(`${signedTo}T15:00:00Z`)) : "…"}` : null;
   const cards: BoardCard[] = withIdle.map((o) => ({
     id: o.id,
     version: o.version,
@@ -181,6 +182,9 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
         </form>
       </details>
 
+      {!board && global && signedMonth && commercial && (
+        <CommercialCloseForm month={signedMonth} label={months.find((x) => x.k === signedMonth)?.label ?? signedMonth} closesOn={commercial.closesOn} />
+      )}
       {!board && (
         <p className="mb-3 text-right text-[14px] text-ink-2" aria-live="polite">
           <strong className="num text-[16px] text-ink">{list.length}</strong>{" "}

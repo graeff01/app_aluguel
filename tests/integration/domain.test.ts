@@ -369,3 +369,29 @@ describe("Andamento: contratos assinados no mês", () => {
     expect((await listOpportunities(u.manager, { status: "ANY", q: "Aline" })).map((o) => o.id)).toEqual([out2.id]);
   });
 });
+
+describe("fechamento comercial", () => {
+  it("contrato assinado na 1ª semana de novembro conta em outubro quando outubro fechou em 05/11 (painel e Andamento)", async () => {
+    const { setCommercialClose, commercialRange } = await import("@/server/commercial-month");
+    const { dashboard } = await import("@/server/queries");
+    const mk = async (code: string, closedAt: string) => {
+      const client = await db.client.create({ data: { name: `Cliente ${code}` } });
+      const property = await db.property.create({ data: { code } });
+      return db.opportunity.create({ data: { clientId: client.id, propertyId: property.id, status: "CLOSED_WON", stage: "SIGNED", signedAt: new Date(`${closedAt}T00:00:00Z`), closedAt: new Date(`${closedAt}T00:00:00Z`), responsibleId: u.a.id, closedResponsibleId: u.a.id, firstDoneVisitAt: new Date("2026-10-01T15:00:00Z") } });
+    };
+    await mk("1", "2026-10-02");
+    await mk("2", "2026-10-31");
+    await mk("3", "2026-11-04");
+    await mk("4", "2026-11-10");
+    const now = new Date("2026-11-30T15:00:00Z");
+    const count = async (from: string, to: string) => (await dashboard(u.manager, { from, to, consultantId: u.a.id }, now)).metrics.closures.count;
+    expect(await count("2026-10-01", "2026-10-31")).toBe(2); // sem fechamento informado: mês do calendário
+    await expect(setCommercialClose(u.a, "2026-10", "2026-11-05")).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(setCommercialClose(u.manager, "2026-10", "2026-12-01")).rejects.toMatchObject({ code: "VALIDATION" });
+    await setCommercialClose(u.manager, "2026-10", "2026-11-05");
+    expect(await count("2026-10-01", "2026-10-31")).toBe(3); // 02/10, 31/10 e 04/11
+    expect(await count("2026-11-01", "2026-11-30")).toBe(1); // novembro começa em 06/11
+    const r = await commercialRange("2026-10");
+    expect((await listOpportunities(u.manager, { signedFrom: r.from, signedTo: r.to, consultantId: u.a.id })).length).toBe(3);
+  });
+});
