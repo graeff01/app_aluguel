@@ -114,3 +114,16 @@ describe("métricas (critério 10)", () => {
     expect(p200.positiveRate.value).toBe(0);
   });
 });
+
+describe("por dia da semana", () => {
+  it("conta agendadas, realizadas, positivas, canceladas e não compareceu por dia (seg a dom, horário de Brasília)", () => {
+    const m = computeMetrics(visits, [], params);
+    // 05/10 seg, 06 ter, 07 qua, 08 qui, 09 sex, 10 sáb, 11 dom, 12 seg, 20 ter, 25 dom
+    expect(m.byWeekday.map((d) => d.scheduled)).toEqual([2, 2, 1, 1, 1, 2, 2]); // sábado: 10/10 e 31/10 às 23h30 (01/11 em UTC)
+    expect(m.byWeekday[0]).toMatchObject({ done: 1, positive: 1 });
+    expect(m.byWeekday[4].noShow).toBe(1);
+    expect(m.byWeekday[5].canceled).toBe(2);
+    // 23h de domingo em Brasília (02h de segunda em UTC) conta no domingo
+    expect(computeMetrics([v({ start: "2026-10-26T02:00:00Z", status: "CANCELED" })], [], { ...params, to: "2026-10-31" }).byWeekday[6].canceled).toBe(1);
+  });
+});

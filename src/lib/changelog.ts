@@ -12,6 +12,14 @@ const STAFF: Audience[] = ["PRE_SERVICE", "MANAGER"];
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-04",
+    title: "Dias da semana e lista em Excel/PDF",
+    changes: [
+      { text: "No painel, “Por dia da semana”: agendadas, realizadas, positivas, canceladas e não compareceu de segunda a domingo, com o dia de mais visitas realizadas e o de mais cancelamentos em destaque.", who: ["MANAGER"], href: "/painel" },
+      { text: "No Andamento, baixe a lista em Excel ou PDF com os filtros da tela — por exemplo, só as oportunidades paradas (as mais paradas primeiro).", who: ["MANAGER"], href: "/oportunidades?paradas=1" },
+    ],
+  },
+  {
     id: "2026-11-30-b",
     title: "Fechamento comercial do mês",
     changes: [

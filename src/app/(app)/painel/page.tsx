@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CommercialCloseForm } from "../oportunidades/commercial-close";
+import { WeekdayTable } from "./weekday";
 import { requireManager } from "@/lib/require";
 import { dashboard, dashboardFilter } from "@/server/queries";
 import { addDays, dayKey, fmt } from "@/lib/time";
@@ -259,6 +260,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             );
           })}
         </dl>
+      </Section>
+
+      <Section title="Por dia da semana" hint="Pela data da visita, no período escolhido">
+        <WeekdayTable rows={m.byWeekday} />
       </Section>
 
       <Section title="Qualidade do registro e resultados">

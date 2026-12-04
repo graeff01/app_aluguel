@@ -395,3 +395,26 @@ describe("fechamento comercial", () => {
     expect((await listOpportunities(u.manager, { signedFrom: r.from, signedTo: r.to, consultantId: u.a.id })).length).toBe(3);
   });
 });
+
+describe("Andamento: baixar a lista", () => {
+  it("Excel/PDF com os filtros da tela (só paradas, mais paradas primeiro)", async () => {
+    const { opportunityExport } = await import("@/server/opportunity-export");
+    const { renderOpportunityPdf } = await import("@/server/opportunity-pdf");
+    const mk = async (name: string, code: string, stageChangedAt: string) => {
+      const client = await db.client.create({ data: { name } });
+      const property = await db.property.create({ data: { code } });
+      return db.opportunity.create({ data: { clientId: client.id, propertyId: property.id, status: "FOLLOW_UP", responsibleId: u.a.id, firstDoneVisitAt: new Date("2026-10-01T15:00:00Z"), createdAt: new Date(stageChangedAt), stageChangedAt: new Date(stageChangedAt) } });
+    };
+    await mk("Parada Antiga", "901", "2026-10-01T12:00:00Z");
+    await mk("Parada Recente", "902", "2026-11-20T12:00:00Z");
+    await mk("Em dia", "903", "2026-12-03T12:00:00Z");
+    const now = new Date("2026-12-04T15:00:00Z");
+    const all = await opportunityExport(u.manager, new URLSearchParams(), now);
+    expect(all.rows.map((r) => r[0]).sort()).toEqual(["Em dia", "Parada Antiga", "Parada Recente"]);
+    const stale = await opportunityExport(u.manager, new URLSearchParams({ paradas: "1" }), now);
+    expect(stale.title).toBe("Oportunidades paradas");
+    expect(stale.rows.map((r) => [r[0], r[4]])).toEqual([["Parada Antiga", "64"], ["Parada Recente", "14"]]);
+    const pdf = await renderOpportunityPdf(stale);
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+  });
+});

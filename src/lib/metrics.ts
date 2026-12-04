@@ -212,7 +212,20 @@ export function computeMetrics(visitsAll: MetricVisit[], oppsAll: MetricOpportun
     (o) => (o.status === "FOLLOW_UP" || o.status === "DOCS_REVIEW") && (!p.consultantId || o.responsibleId === p.consultantId),
   );
 
+  // por dia da semana (segunda a domingo, horário de Brasília): onde há mais visitas efetivas e mais cancelamentos
+  const byWeekday = Array.from({ length: 7 }, () => ({ scheduled: 0, done: 0, positive: 0, canceled: 0, noShow: 0 }));
+  for (const v of visits) {
+    const w = (new Date(`${dayKey(v.scheduledStart)}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const b = byWeekday[w];
+    b.scheduled++;
+    if (v.status === "DONE") b.done++;
+    if (v.status === "DONE" && v.evaluation === "POSITIVE") b.positive++;
+    if (v.status === "CANCELED") b.canceled++;
+    if (v.status === "NO_SHOW") b.noShow++;
+  }
+
   return {
+    byWeekday,
     totals: {
       scheduled: visits.length,
       done: done.length,

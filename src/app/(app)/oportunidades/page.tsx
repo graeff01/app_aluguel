@@ -186,11 +186,27 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
         <CommercialCloseForm month={signedMonth} label={months.find((x) => x.k === signedMonth)?.label ?? signedMonth} closesOn={commercial.closesOn} />
       )}
       {!board && (
-        <p className="mb-3 text-right text-[14px] text-ink-2" aria-live="polite">
-          <strong className="num text-[16px] text-ink">{list.length}</strong>{" "}
-          {bySigned ? `contrato${list.length === 1 ? "" : "s"} assinado${list.length === 1 ? "" : "s"} em ${signedLabel}` : `oportunidade${list.length === 1 ? "" : "s"}`}
-          {sp.consultora ? ` · ${consultants.find((c) => c.id === sp.consultora)?.name.split(" ")[0] ?? ""}` : ""}
-        </p>
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+          <p className="text-[14px] text-ink-2" aria-live="polite">
+            <strong className="num text-[16px] text-ink">{list.length}</strong>{" "}
+            {bySigned ? `contrato${list.length === 1 ? "" : "s"} assinado${list.length === 1 ? "" : "s"} em ${signedLabel}` : sp.paradas ? `parada${list.length === 1 ? "" : "s"}` : `oportunidade${list.length === 1 ? "" : "s"}`}
+            {sp.consultora ? ` · ${consultants.find((c) => c.id === sp.consultora)?.name.split(" ")[0] ?? ""}` : ""}
+          </p>
+          {global && list.length > 0 && (
+            <span className="flex gap-2">
+              {(["csv", "pdf"] as const).map((f) => (
+                <a
+                  key={f}
+                  href={`/api/export/oportunidades?${new URLSearchParams({ ...(Object.fromEntries(Object.entries(sp).filter(([k, v]) => v && k !== "vista")) as Record<string, string>), formato: f })}`}
+                  download
+                  className="press inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-4 text-[13px] font-semibold shadow-card"
+                >
+                  <span aria-hidden>↓</span> {f === "csv" ? "Excel" : "PDF"}
+                </a>
+              ))}
+            </span>
+          )}
+        </div>
       )}
       {board ? (
         <Board cards={sp.paradas ? cards.filter((c) => c.stale) : cards} />
