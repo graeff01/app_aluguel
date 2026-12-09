@@ -10,6 +10,7 @@ import { assert, hasGlobalView, type AuthzActor } from "@/lib/authz";
 import { dateOnlyFromKey, dayKey, startOfDayInTz } from "@/lib/time";
 import { parseMoney } from "./pre-analysis";
 import { sendAlerts } from "./alerts";
+import { commercialRange } from "./commercial-month";
 
 export const canManageGoals = (a: AuthzActor) => hasGlobalView(a);
 /** O fechamento do mês anterior é pedido a partir deste dia. */
@@ -153,4 +154,51 @@ export async function sendGoalClosingReminder(now = new Date()) {
   if (await db.alert.findFirst({ where: { tag, createdAt: { gte: startOfDayInTz(dayKey(now)) } }, select: { id: true } })) return 0;
   const managers = (await db.user.findMany({ where: { role: { in: ["MANAGER", "ADMIN"] }, active: true }, select: { id: true } })).map((u) => u.id);
   return sendAlerts(managers, { title: `Fechamento de ${MONTHS[due.month - 1]}: informe o realizado`, body: "Com o realizado, o app reajusta a meta dos próximos meses.", url: `/metas?ano=${due.year}`, tag }, { now });
+}
+
+/** Mês comercial em andamento (até o fechamento do mês anterior, ainda vale o anterior). */
+async function currentCommercialMonth(now: Date) {
+  const today = dayKey(now);
+  const key = today.slice(0, 7);
+  const [y, m] = key.split("-").map(Number);
+  const prevKey = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  const prev = await commercialRange(prevKey);
+  if (today <= prev.to) return { key: prevKey, ...prev };
+  return { key, ...(await commercialRange(key)) };
+}
+
+/**
+ * Meta individual do mês: a meta do mês (já reajustada) dividida pelas consultoras, em R$ e em imóveis locados
+ * (ex.: 18 imóveis e 2 consultoras = 9 cada). O realizado vem dos contratos assinados no app no mês comercial, pela
+ * consultora registrada no fechamento (a mesma conta dos Fechamentos do painel).
+ */
+export async function individualGoals(now = new Date(), onlyUserId?: string) {
+  const cm = await currentCommercialMonth(now);
+  const [year, month] = cm.key.split("-").map(Number);
+  const rows = await db.monthlyGoal.findMany({ where: { year }, orderBy: { month: "asc" } });
+  const row = buildGoalYear(year, rows, now).months.find((r) => r.month === month);
+  if (!row) return null;
+  const consultants = await db.user.findMany({ where: { role: "CONSULTANT", active: true, ...(onlyUserId ? { id: onlyUserId } : {}) }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  const headcount = row.consultants || (onlyUserId ? await db.user.count({ where: { role: "CONSULTANT", active: true } }) : consultants.length);
+  if (!headcount) return null;
+  const signed = await db.opportunity.findMany({
+    where: { status: "CLOSED_WON", closedAt: { gte: dateOnlyFromKey(cm.from), lte: dateOnlyFromKey(cm.to) }, closedResponsibleId: { in: consultants.map((c) => c.id) } },
+    select: { closedResponsibleId: true, contractValueCents: true },
+  });
+  const targetCents = Math.round(row.adjustedCents / headcount);
+  const unitsTarget = row.unitsTarget ? Math.round(row.unitsTarget / headcount) : null;
+  return {
+    month,
+    year,
+    label: MONTHS[month - 1],
+    from: cm.from,
+    to: cm.to,
+    targetCents,
+    unitsTarget,
+    people: consultants.map((c) => {
+      const mine = signed.filter((s) => s.closedResponsibleId === c.id);
+      const doneCents = mine.reduce((a, s) => a + (s.contractValueCents ?? 0), 0);
+      return { id: c.id, name: c.name, doneCents, units: mine.length, pct: targetCents ? doneCents / targetCents : 0, missingCents: Math.max(0, targetCents - doneCents) };
+    }),
+  };
 }

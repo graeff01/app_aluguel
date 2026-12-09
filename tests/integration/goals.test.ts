@@ -1,7 +1,7 @@
 // Metas: redistribuição do que faltou/sobrou, fechamento depois do dia 5 e o lembrete para a gestão.
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { buildGoalYear, closeGoalMonth, closingDue, goalYear, saveGoalTargets, sendGoalClosingReminder } from "@/server/goals";
+import { buildGoalYear, closeGoalMonth, closingDue, goalYear, individualGoals, saveGoalTargets, sendGoalClosingReminder } from "@/server/goals";
 import { listAlerts } from "@/server/alerts";
 import { makeUsers, resetDb } from "../helpers/db";
 
@@ -61,5 +61,32 @@ describe("metas", () => {
     expect(await listAlerts(u.a)).toEqual([]); // consultora não recebe
     await closeGoalMonth(u.manager, 2027, 1, { actual: "36.000" }, day);
     expect(await sendGoalClosingReminder(new Date(day.getTime() + 86400_000))).toBe(0);
+  });
+});
+
+describe("meta individual", () => {
+  it("divide a meta do mês pelas consultoras e soma os contratos assinados no mês comercial de cada uma", async () => {
+    await saveGoalTargets(u.manager, 2026, [{ month: 11, target: "20.000,00", consultants: "2", units: "18" }, { month: 12, target: "30.000,00", consultants: "2", units: "18" }]);
+    await db.commercialClose.create({ data: { month: "2026-11", closesOn: new Date("2026-12-05T00:00:00Z") } });
+    let k = 0;
+    const sign = async (closedAt: string, who: string, cents: number) => {
+      const client = await db.client.create({ data: { name: `Cliente ${++k}` } });
+      const property = await db.property.create({ data: { code: `9${k}000` } });
+      const at = new Date(`${closedAt}T00:00:00Z`);
+      await db.opportunity.create({ data: { clientId: client.id, propertyId: property.id, status: "CLOSED_WON", stage: "SIGNED", signedAt: at, closedAt: at, responsibleId: who, closedResponsibleId: who, firstDoneVisitAt: at, contractValueCents: cents } });
+    };
+    await sign("2026-11-20", u.a.id, 300000);
+    await sign("2026-12-04", u.a.id, 250000); // ainda conta em novembro (fechou em 05/12)
+    await sign("2026-12-06", u.a.id, 999900); // já é dezembro
+    await sign("2026-11-21", u.b.id, 100000);
+    // 03/12: ainda é o mês comercial de novembro
+    const nov = (await individualGoals(new Date("2026-12-03T15:00:00Z")))!;
+    expect(nov).toMatchObject({ month: 11, targetCents: 1000000, unitsTarget: 9, from: "2026-11-01", to: "2026-12-05" });
+    expect(nov.people.find((p) => p.id === u.a.id)).toMatchObject({ doneCents: 550000, units: 2, missingCents: 450000 });
+    // cada consultora vê só a própria
+    const mine = (await individualGoals(new Date("2026-12-10T15:00:00Z"), u.b.id))!;
+    expect(mine).toMatchObject({ month: 12, targetCents: 1500000, from: "2026-12-06" });
+    expect(mine.people).toHaveLength(1);
+    expect(mine.people[0]).toMatchObject({ id: u.b.id, doneCents: 0 });
   });
 });

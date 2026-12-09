@@ -28,6 +28,8 @@ import { dueFollowUps } from "@/server/followups";
 import { searchSummaryFor } from "@/server/client-search";
 import { buildConfirmMessage, whatsappUrl } from "@/lib/confirm";
 import { getSettings } from "@/lib/settings";
+import { individualGoals } from "@/server/goals";
+import { MyGoalCard } from "@/components/goal-card";
 
 export const metadata = { title: "Minhas visitas" };
 
@@ -156,6 +158,7 @@ export default async function MinePage({ searchParams }: { searchParams: Promise
   const proposals = team ? null : await db.proposal.groupBy({ by: ["status"], where: { consultantId: actor.id, status: { in: ["NEW", "SENT", "COUNTER"] } }, _count: { _all: true } });
   const propFresh = proposals?.find((p) => p.status === "NEW")?._count._all ?? 0;
   const propOpen = proposals?.reduce((a, p) => a + p._count._all, 0) ?? 0;
+  const myGoal = team ? null : await individualGoals(now, actor.id);
   const searching = team ? null : await searchSummaryFor(actor, now);
   // gostaram do imóvel (últimos 7 dias) e ainda sem pedido de documentos: atalho no topo
   const docLinks = (await getSettings()).docLinksEnabled;
@@ -215,6 +218,7 @@ export default async function MinePage({ searchParams }: { searchParams: Promise
 
       {!team && !busca && (
         <>
+          {myGoal && <MyGoalCard goal={myGoal} />}
           <RouteCard stops={todayTotal} next={nextToday ? fmt.time(nextToday.scheduledStart) : null} delay={60} />
           <PreAnalysisCard open={preOpen} delay={140} />
           {propOpen > 0 && <ProposalsCard fresh={propFresh} open={propOpen} delay={180} />}

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/require";
-import { appMonthReference, canManageGoals, goalYear, MONTHS } from "@/server/goals";
+import { appMonthReference, canManageGoals, goalYear, individualGoals, MONTHS } from "@/server/goals";
+import { GoalProgress } from "@/components/goal-card";
 import { db } from "@/lib/db";
 import { dayKey } from "@/lib/time";
 import { Empty, PageHeader, cx } from "@/components/ui";
@@ -29,6 +30,7 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
   const editing = !!sp.editar || !g.hasGoals;
   const raw = editing ? await db.monthlyGoal.findMany({ where: { year }, select: { month: true, targetCents: true, consultants: true, unitsTarget: true } }) : [];
   const due = g.due && g.due.year === year ? g.months.find((m) => m.month === g.due!.month) : null;
+  const people = year === thisYear ? await individualGoals(now) : null;
   const ref = due ? await appMonthReference(year, due.month) : null;
 
   const yearNav = (
@@ -102,6 +104,25 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
           <div className="mb-4 h-2 overflow-hidden rounded-full bg-tint" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(g.pct * 100)} aria-label="Realizado do ano">
             <span className="block h-full rounded-full bg-good" style={{ width: `${Math.min(100, g.pct * 100)}%` }} />
           </div>
+          {people && people.people.length > 0 && (
+            <section aria-labelledby="t-individual" className="mb-6 rounded-3xl border border-line bg-surface p-4 shadow-card sm:p-5">
+              <h2 id="t-individual" className="text-[17px] font-bold">
+                Por consultora · <span className="capitalize">{people.label}</span>
+              </h2>
+              <p className="mb-4 text-[13px] text-ink-3">
+                Meta de cada uma: {brl(people.targetCents)}
+                {people.unitsTarget ? ` e ${people.unitsTarget} imóveis` : ""} (a meta do mês dividida pelas consultoras). Realizado: contratos assinados no app de{" "}
+                {people.from.split("-").reverse().slice(0, 2).join("/")} a {people.to.split("-").reverse().slice(0, 2).join("/")}. Cada consultora vê só a própria, em Minhas visitas.
+              </p>
+              <ul className="space-y-4">
+                {people.people.map((p) => (
+                  <li key={p.id}>
+                    <GoalProgress person={p} targetCents={people.targetCents} unitsTarget={people.unitsTarget} compact />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {g.months.some((m) => m.state === "closed") && (
             <p className={cx("mb-6 rounded-2xl px-4 py-3 text-[14px] font-semibold", g.balanceCents >= 0 ? "bg-good-soft text-good" : "bg-bad-soft text-bad")}>
               {g.balanceCents >= 0 ? `Até aqui, ${brl(g.balanceCents)} acima da meta` : `Até aqui, ${brl(-g.balanceCents)} abaixo da meta`}
