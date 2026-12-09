@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { requireManager, orNotFound } from "@/lib/require";
 import { propertyDetail } from "@/server/insights";
@@ -31,6 +32,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ code:
       <Link href="/imoveis" className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink">
         ← Imóveis
       </Link>
+      <BackLink fallback="/imoveis" className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink" />
       <PageHeader eyebrow="Imóvel" title={p.code} subtitle={p.title ?? undefined} />
       {facts.length > 0 && <p className="-mt-3 mb-6 text-sm text-ink-2">{facts.join(" · ")}</p>}
 

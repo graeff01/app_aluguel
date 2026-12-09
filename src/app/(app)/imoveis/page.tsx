@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { requireManager } from "@/lib/require";
 import { listProperties } from "@/server/insights";
@@ -19,6 +20,7 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
   const alerts = health.rows.filter((h) => h.level === "stuck" || h.level === "attention");
   return (
     <>
+      <BackLink fallback="/painel" className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink" />
       <PageHeader title="Imóveis" subtitle="Desempenho de cada imóvel visitado — volume ao lado das taxas." />
 
       {!q && (
