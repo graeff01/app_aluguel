@@ -322,6 +322,7 @@ export async function dashboard(actor: AuthzActor, f: DashboardFilter, now = new
         OR: [
           { firstDoneVisitAt: { gte: startOfDayInTz(from), lt: endOfDayInTz(to) } },
           { closedAt: { gte: new Date(closures.from + "T00:00:00Z"), lte: new Date(closures.to + "T00:00:00Z") } },
+          { closedAt: { gte: new Date(from + "T00:00:00Z"), lte: new Date(to + "T00:00:00Z") } },
           { lostAt: { gte: startOfDayInTz(from), lt: endOfDayInTz(to) } },
           { status: { in: ["FOLLOW_UP", "DOCS_REVIEW"] } },
         ],

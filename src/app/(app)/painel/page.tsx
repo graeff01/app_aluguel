@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CommercialCloseForm } from "../oportunidades/commercial-close";
 import { WeekdayTable } from "./weekday";
+import { DwFunnel } from "./dw-funnel";
 import { requireManager } from "@/lib/require";
 import { dashboard, dashboardFilter } from "@/server/queries";
 import { addDays, dayKey, fmt } from "@/lib/time";
@@ -260,6 +261,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             );
           })}
         </dl>
+      </Section>
+
+      <Section title="Funil (como o DW)" hint="Visitas por imóvel, visitantes por pessoa e contratos, nas datas do período">
+        <DwFunnel
+          total={m.dw}
+          period={`${d.from.split("-").reverse().join("/")} a ${d.to.split("-").reverse().join("/")}`}
+          rows={individual ? [] : d.perConsultant.filter((c) => c.metrics.dw.visits || c.metrics.dw.contracts).map((c) => ({ name: c.user.name, dw: c.metrics.dw }))}
+        />
       </Section>
 
       <Section title="Por dia da semana" hint="Pela data da visita, no período escolhido">

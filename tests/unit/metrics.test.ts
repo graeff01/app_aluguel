@@ -127,3 +127,23 @@ describe("por dia da semana", () => {
     expect(computeMetrics([v({ start: "2026-10-26T02:00:00Z", status: "CANCELED" })], [], { ...params, to: "2026-10-31" }).byWeekday[6].canceled).toBe(1);
   });
 });
+
+describe("funil como o DW", () => {
+  it("visitas por imóvel, visitantes por pessoa e contratos assinados nas datas do período", () => {
+    const xs = [
+      v({ start: "2026-10-05T13:00:00Z", status: "DONE", clientId: "p1", propertyCode: "1" }),
+      v({ start: "2026-10-05T13:30:00Z", status: "DONE", clientId: "p1", propertyCode: "2" }),
+      v({ start: "2026-10-05T14:00:00Z", status: "DONE", clientId: "p1", propertyCode: "3" }),
+      v({ start: "2026-10-06T13:00:00Z", status: "DONE", clientId: "p2" }),
+      v({ start: "2026-10-07T13:00:00Z", status: "DONE" }), // sem ficha: conta como 1 pessoa
+      v({ start: "2026-10-08T13:00:00Z", status: "CANCELED", clientId: "p3" }),
+    ];
+    const os = [
+      opp({ first: "2026-09-20T13:00:00Z", status: "CLOSED_WON", closedAt: T("2026-10-02T00:00:00Z"), closedResponsibleId: "A" }),
+      opp({ first: "2026-10-05T13:00:00Z", status: "CLOSED_WON", closedAt: T("2026-11-03T00:00:00Z"), closedResponsibleId: "A" }), // fora (novembro)
+    ];
+    const m = computeMetrics(xs, os, { ...params, closuresFrom: "2026-10-06", closuresTo: "2026-11-05" });
+    expect(m.dw).toEqual({ visits: 5, visitors: 3, contracts: 1 });
+    expect(m.closures.count).toBe(1); // o painel segue o mês comercial; o funil DW, o calendário
+  });
+});

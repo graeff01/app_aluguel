@@ -212,6 +212,17 @@ export function computeMetrics(visitsAll: MetricVisit[], oppsAll: MetricOpportun
     (o) => (o.status === "FOLLOW_UP" || o.status === "DOCS_REVIEW") && (!p.consultantId || o.responsibleId === p.consultantId),
   );
 
+  // funil como o DW: visitas = imóveis visitados (realizadas); visitantes = pessoas únicas (ficha do cliente;
+  // visita sem cliente ligado conta como 1 pessoa); contratos = assinados nas datas do período (mês do calendário)
+  const visitors = new Set(done.filter((v) => v.clientId).map((v) => v.clientId)).size + doneWithoutClient;
+  const dwContracts = opps.filter(
+    (o) =>
+      o.status === "CLOSED_WON" &&
+      o.closedAt &&
+      inRange(dateOnlyKey(o.closedAt), p.from, p.to) &&
+      (!p.consultantId || o.closedResponsibleId === p.consultantId),
+  ).length;
+
   // por dia da semana (segunda a domingo, horário de Brasília): onde há mais visitas efetivas e mais cancelamentos
   const byWeekday = Array.from({ length: 7 }, () => ({ scheduled: 0, done: 0, positive: 0, canceled: 0, noShow: 0 }));
   for (const v of visits) {
@@ -226,6 +237,7 @@ export function computeMetrics(visitsAll: MetricVisit[], oppsAll: MetricOpportun
 
   return {
     byWeekday,
+    dw: { visits: done.length, visitors, contracts: dwContracts },
     totals: {
       scheduled: visits.length,
       done: done.length,
