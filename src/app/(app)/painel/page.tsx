@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CommercialCloseForm } from "../oportunidades/commercial-close";
 import { WeekdayTable } from "./weekday";
 import { DwFunnel } from "./dw-funnel";
+import { LeadsView } from "./leads";
 import { requireManager } from "@/lib/require";
 import { dashboard, dashboardFilter } from "@/server/queries";
 import { addDays, dayKey, fmt } from "@/lib/time";
@@ -268,6 +269,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           total={m.dw}
           period={`${d.from.split("-").reverse().join("/")} a ${d.to.split("-").reverse().join("/")}`}
           rows={individual ? [] : d.perConsultant.filter((c) => c.metrics.dw.visits || c.metrics.dw.contracts).map((c) => ({ name: c.user.name, dw: c.metrics.dw }))}
+        />
+      </Section>
+
+      <Section title="Por lead (cliente)" hint="Cancelamentos por cliente, e não por imóvel">
+        <LeadsView
+          leads={m.leads}
+          names={new Map(d.users.map((u) => [u.id, u.name]))}
+          reasons={reasonName}
+          rows={individual ? [] : d.perConsultant.filter((c) => c.metrics.leads.total).map((c) => ({ name: c.user.name, leads: c.metrics.leads }))}
         />
       </Section>
 

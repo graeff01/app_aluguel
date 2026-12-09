@@ -147,3 +147,24 @@ describe("funil como o DW", () => {
     expect(m.closures.count).toBe(1); // o painel segue o mês comercial; o funil DW, o calendário
   });
 });
+
+describe("por lead (cliente)", () => {
+  it("agrupa imóveis do mesmo cliente; visitou 1 = visitou; troca de imóvel não conta", () => {
+    const main = v({ start: "2026-10-05T13:00:00Z", status: "CANCELED", clientId: "x1", clientName: "Ana" });
+    const xs = [
+      v({ start: "2026-10-05T13:00:00Z", status: "DONE", clientId: "p1" }),
+      v({ start: "2026-10-05T13:30:00Z", status: "CANCELED", clientId: "p1" }),
+      v({ start: "2026-10-05T14:00:00Z", status: "CANCELED", clientId: "p1" }),
+      main,
+      v({ start: "2026-10-05T13:00:00Z", status: "CANCELED", clientId: "x1", cancelReasonId: "desistiu" }),
+      v({ start: "2026-10-06T13:00:00Z", status: "NO_SHOW" }),
+      v({ start: "2026-10-06T13:00:00Z", status: "CANCELED", companionOfId: "solo" }),
+      v({ id: "solo", start: "2026-10-06T13:00:00Z", status: "CANCELED", swappedTo: "999" }), // troca: fora da conta
+      v({ start: "2026-10-07T13:00:00Z", status: "RESCHEDULED", clientId: "r1" }),
+    ];
+    const l = computeMetrics(xs, [], params).leads;
+    expect({ total: l.total, visited: l.visited, canceled: l.canceled, noShow: l.noShow, rescheduled: l.rescheduled }).toEqual({ total: 5, visited: 1, canceled: 2, noShow: 1, rescheduled: 1 });
+    const ana = l.lost.find((x) => x.clientId === "x1")!;
+    expect(ana).toMatchObject({ name: "Ana", visits: 2, reasonId: "desistiu", outcome: "CANCELED" });
+  });
+});

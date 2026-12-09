@@ -32,7 +32,13 @@ export type MetricVisit = {
   excluded: boolean;
   /** imóvel trocado por outro no mesmo horário: não conta (nem como cancelamento) */
   swappedTo?: string | null;
+  /** imóvel extra do mesmo horário (aponta para a visita principal): mesmo lead */
+  companionOfId?: string | null;
+  cancelReasonId?: string | null;
+  clientName?: string | null;
 };
+
+export type LeadOutcome = "VISITED" | "CANCELED" | "NO_SHOW" | "RESCHEDULED" | "OPEN";
 
 export type MetricOpportunity = {
   id: string;
@@ -223,6 +229,40 @@ export function computeMetrics(visitsAll: MetricVisit[], oppsAll: MetricOpportun
       (!p.consultantId || o.closedResponsibleId === p.consultantId),
   ).length;
 
+  // por lead (cliente), e não por imóvel: um cliente com 3 imóveis em que visitou 1 é 1 lead que visitou
+  const leadMap = new Map<string, MetricVisit[]>();
+  for (const v of visits) {
+    const k = v.clientId ? `c:${v.clientId}` : `v:${v.companionOfId ?? v.id}`;
+    leadMap.set(k, [...(leadMap.get(k) ?? []), v]);
+  }
+  const leadList = [...leadMap.entries()].map(([key, vs]) => {
+    const sorted = [...vs].sort((a, b) => b.scheduledStart.getTime() - a.scheduledStart.getTime());
+    const has = (st: MetricVisit["status"]) => vs.some((v) => v.status === st);
+    const outcome: LeadOutcome = has("DONE") ? "VISITED" : has("SCHEDULED") ? "OPEN" : has("CANCELED") ? "CANCELED" : has("NO_SHOW") ? "NO_SHOW" : "RESCHEDULED";
+    const last = sorted[0];
+    return {
+      key,
+      clientId: last.clientId,
+      name: vs.find((v) => v.clientName)?.clientName ?? null,
+      consultantId: visitAttribution(last),
+      visits: vs.length,
+      last: last.scheduledStart,
+      lastVisitId: last.id,
+      reasonId: sorted.find((v) => v.status === "CANCELED" && v.cancelReasonId)?.cancelReasonId ?? null,
+      outcome,
+    };
+  });
+  const leadCount = (o: LeadOutcome) => leadList.filter((l) => l.outcome === o).length;
+  const leads = {
+    total: leadList.length,
+    visited: leadCount("VISITED"),
+    canceled: leadCount("CANCELED"),
+    noShow: leadCount("NO_SHOW"),
+    rescheduled: leadCount("RESCHEDULED"),
+    open: leadCount("OPEN"),
+    lost: leadList.filter((l) => l.outcome === "CANCELED" || l.outcome === "NO_SHOW").sort((a, b) => b.last.getTime() - a.last.getTime()),
+  };
+
   // por dia da semana (segunda a domingo, horário de Brasília): onde há mais visitas efetivas e mais cancelamentos
   const byWeekday = Array.from({ length: 7 }, () => ({ scheduled: 0, done: 0, positive: 0, canceled: 0, noShow: 0 }));
   for (const v of visits) {
@@ -237,6 +277,7 @@ export function computeMetrics(visitsAll: MetricVisit[], oppsAll: MetricOpportun
 
   return {
     byWeekday,
+    leads,
     dw: { visits: done.length, visitors, contracts: dwContracts },
     totals: {
       scheduled: visits.length,
