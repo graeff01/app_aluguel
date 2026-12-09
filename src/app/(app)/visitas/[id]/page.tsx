@@ -1,3 +1,4 @@
+import { PRE_STATUS_LABEL } from "@/lib/labels";
 import Link from "next/link";
 import { ClientFileLink } from "@/components/client-file-link";
 import { requireActor, orNotFound } from "@/lib/require";
@@ -28,6 +29,8 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const global = hasGlobalView(actor);
   const canCorrect = canCorrectVisitData(actor, visit, settings);
   const consultants = global ? await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
+  // pré-análise ligada (pode estar em nome de outra pessoa: ex. o marido é o titular da locação)
+  const pre = visit.preAnalysisId ? await db.preAnalysis.findUnique({ where: { id: visit.preAnalysisId }, select: { id: true, fullName: true, status: true } }) : null;
   const concluded = visit.status !== "SCHEDULED";
   const started = visit.scheduledStart.getTime() <= now.getTime() + 15 * 60_000;
 
@@ -53,6 +56,11 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           </p>
           <h1 className="text-2xl font-bold">{visit.clientName ?? <span className="text-warn">Cliente sem nome</span>}</h1>
           <ClientFileLink clientId={visit.clientId} className="mt-2" />
+          {pre && (
+            <Link href={`/pre-analises/${pre.id}`} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-[13px] font-semibold text-accent-strong">
+              Pré-análise {pre.fullName.trim().toLowerCase() !== (visit.clientName ?? "").trim().toLowerCase() ? `em nome de ${pre.fullName} (titular)` : ""} · {PRE_STATUS_LABEL[pre.status].toLowerCase()} →
+            </Link>
+          )}
           {(visit.revisit || scheduledByConsultant(visit)) && (
             <div className="mt-2 flex flex-wrap gap-1.5">
               {visit.revisit && (

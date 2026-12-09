@@ -10,7 +10,8 @@ import { formatPhone } from "@/lib/phone";
 import { Alert, PageHeader, cx } from "@/components/ui";
 import { ContactButtons } from "@/components/contact-buttons";
 import { InlineAction } from "@/components/inline-action";
-import { addPreAnalysisFilesAction, deletePreAnalysisAction, deletePreAnalysisFileAction } from "@/app/actions/pre-analysis";
+import { addPreAnalysisFilesAction, deletePreAnalysisAction, deletePreAnalysisFileAction, linkPreVisitAction, unlinkPreVisitAction } from "@/app/actions/pre-analysis";
+import { canLinkPreAnalysis, linkCandidates } from "@/server/pre-link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { FileAttach } from "@/components/file-attach";
 import { hasGlobalView } from "@/lib/authz";
@@ -22,6 +23,8 @@ import { addDays, dayKey } from "@/lib/time";
 
 export const metadata = { title: "Pré-análise" };
 
+const normalize = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
 const STATUS_CLS: Record<string, string> = {
   AWAITING: "bg-accent-soft text-accent-strong",
   PENDING: "bg-[#e7effc] text-[#2357b3] dark:bg-[#1f2c44] dark:text-[#93b8ff]",
@@ -30,11 +33,14 @@ const STATUS_CLS: Record<string, string> = {
 };
 const brl = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export default async function PreAnalysisPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ enviada?: string }> }) {
+export default async function PreAnalysisPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ enviada?: string; ligar?: string; ligada?: string }> }) {
   const actor = await requireActor({ preService: true });
   const { id } = await params;
   const sp = await searchParams;
   const p = await orNotFound(preAnalysisDetail(actor, id));
+  const canLink = canLinkPreAnalysis(actor, p) && !p.purgedAt;
+  const q = sp.ligar?.trim().slice(0, 60) ?? "";
+  const candidates = canLink && q ? await linkCandidates(actor, p.id, q) : [];
   const missingOptions = await db.reason.findMany({ where: { kind: "PRE_MISSING", active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, label: true } });
   const birth = p.birthDate ? p.birthDate.split("-").reverse().join("/") : null;
   const fields: [string, React.ReactNode][] = p.purgedAt
@@ -171,19 +177,64 @@ export default async function PreAnalysisPage({ params, searchParams }: { params
         </section>
       )}
 
-      {p.visits.length > 0 && (
+      {sp.ligada && <Alert tone="good" title="Visita ligada a esta pré-análise." />}
+      {(p.visits.length > 0 || canLink) && (
         <section className="mb-6 rounded-[26px] border border-line bg-surface p-5 shadow-card sm:p-6">
           <h2 className="mb-2 text-[15px] font-bold">Visitas desta pré-análise</h2>
-          <ul className="space-y-1.5 text-sm">
-            {p.visits.map((v) => (
-              <li key={v.id}>
-                <Link href={p.canResolve ? `/visitas/${v.id}/registrar` : "/agenda-do-dia"} className="underline underline-offset-4">
-                  {fmt.dateTime(v.scheduledStart)} · imóvel {v.propertyCode} · {STATUS_LABEL[v.status]}
-                </Link>
-                {!v.sourceEventId && !v.googleCreatedAt && v.status === "SCHEDULED" && <span className="ml-2 text-[12px] font-semibold text-warn">falta pôr na agenda</span>}
-              </li>
-            ))}
-          </ul>
+          {p.visits.length > 0 ? (
+            <ul className="space-y-2 text-sm">
+              {p.visits.map((v) => {
+                const other = v.clientName && normalize(v.clientName) !== normalize(p.fullName);
+                return (
+                  <li key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link href={p.canResolve ? `/visitas/${v.id}` : "/agenda-do-dia"} className="underline underline-offset-4">
+                      {fmt.dateTime(v.scheduledStart)} · imóvel {v.propertyCode} · {STATUS_LABEL[v.status]}
+                    </Link>
+                    {other && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent-strong">
+                        visitou: {v.clientName}
+                        {v.consultant ? ` · ${v.consultant.name.split(" ")[0]}` : ""}
+                      </span>
+                    )}
+                    {!v.sourceEventId && !v.googleCreatedAt && v.status === "SCHEDULED" && <span className="text-[12px] font-semibold text-warn">falta pôr na agenda</span>}
+                    {canLink && other && <InlineAction action={unlinkPreVisitAction} fields={{ id: p.id, visitId: v.id }} label="Desligar" confirm={`Desligar a visita de ${v.clientName} desta pré-análise?`} />}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-ink-3">Nenhuma visita ligada ainda.</p>
+          )}
+          {canLink && (
+            <details className="mt-4" open={!!q}>
+              <summary className="cursor-pointer text-sm font-semibold text-accent-strong">Quem visitou foi outra pessoa? Ligar a visita</summary>
+              <p className="mt-2 text-[13px] text-ink-3">
+                Ex.: a esposa visitou e a pré-análise saiu no nome do marido. Ligando, vira um processo só e a pré-análise fica com a consultora da visita.
+              </p>
+              <form className="mt-3 flex gap-2" action={`/pre-analises/${p.id}`}>
+                <label htmlFor="ligar" className="sr-only">
+                  Nome, telefone ou imóvel de quem visitou
+                </label>
+                <input id="ligar" name="ligar" defaultValue={q} type="search" placeholder="Nome, telefone ou imóvel de quem visitou" className="min-h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-surface px-4 text-sm" />
+                <button className="min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary">Buscar</button>
+              </form>
+              {q && (
+                <ul className="mt-3 divide-y divide-line text-sm">
+                  {candidates.length === 0 && <li className="py-2 text-ink-3">Nenhuma visita encontrada nos últimos 120 dias.</li>}
+                  {candidates.map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span>
+                        <strong>{c.clientName ?? "Cliente sem nome"}</strong> · {fmt.dateTime(c.scheduledStart)} · imóvel {c.propertyCode ?? "—"} · {STATUS_LABEL[c.status]}
+                        {c.consultant ? ` · ${c.consultant.name.split(" ")[0]}` : ""}
+                        {c.preAnalysisId && <span className="text-[12px] text-warn"> · já ligada a outra pré-análise</span>}
+                      </span>
+                      {!c.preAnalysisId && <InlineAction action={linkPreVisitAction} fields={{ id: p.id, visitId: c.id }} label="Ligar" />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          )}
         </section>
       )}
 

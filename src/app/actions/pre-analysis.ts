@@ -9,6 +9,7 @@ import { scheduleFromPreAnalysis } from "@/server/pre-visit";
 import { createVisitEventInGoogle } from "@/server/reschedule";
 import { refreshPropertyNow } from "@/server/property-preview";
 import { ensurePropertyCoords } from "@/server/geo";
+import { linkPreAnalysisVisit, unlinkPreAnalysisVisit } from "@/server/pre-link";
 
 export async function createPreAnalysisAction(_: ActionState, fd: FormData): Promise<ActionState> {
   let id = "";
@@ -108,5 +109,25 @@ export async function deletePreAnalysisFileAction(_: ActionState, fd: FormData):
     return "Documento removido.";
   });
   if (s.ok && id) revalidatePath(`/pre-analises/${id}`);
+  return s;
+}
+
+export async function linkPreVisitAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = str(fd, "id");
+  const s = await runAction(async (a) => {
+    const r = await linkPreAnalysisVisit(a, id, str(fd, "visitId"));
+    return r.moved ? "Visita ligada. A pré-análise passou para a consultora da visita." : "Visita ligada.";
+  });
+  if (s.ok) redirect(`/pre-analises/${id}?ligada=1`);
+  return s;
+}
+
+export async function unlinkPreVisitAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = str(fd, "id");
+  const s = await runAction(async (a) => {
+    await unlinkPreAnalysisVisit(a, id, str(fd, "visitId"));
+    return "Visita desligada.";
+  });
+  if (s.ok) revalidatePath(`/pre-analises/${id}`);
   return s;
 }

@@ -206,7 +206,7 @@ export async function preAnalysisDetail(actor: AuthzActor, id: string, now = new
       resultBy: { select: { name: true } },
       guarantee: { select: { label: true } },
       files: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, createdAt: true, uploadedById: true, uploadedBy: { select: { name: true } } } },
-      visits: { orderBy: { scheduledStart: "asc" }, select: { id: true, scheduledStart: true, status: true, propertyCode: true, sourceEventId: true, googleCreatedAt: true } },
+      visits: { orderBy: { scheduledStart: "asc" }, select: { id: true, scheduledStart: true, status: true, propertyCode: true, sourceEventId: true, googleCreatedAt: true, clientName: true, consultant: { select: { name: true } } } },
     },
   });
   if (!p) throw notFound();
