@@ -40,11 +40,26 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
   });
   const list = sp.paradas ? withIdle.filter((o) => o.stale).sort((a, b) => b.idleDays - a.idleDays) : withIdle;
   const consultants = global ? await db.user.findMany({ where: { role: "CONSULTANT" }, select: { id: true, name: true } }) : [];
-  // funil do mês (1ª visita no mês) e VGL dos contratos assinados no mês
+  // funil e VGL: do período filtrado (contrato assinado em / período do painel) ou, sem filtro, do mês atual
   const monthKey = dayKey(new Date()).slice(0, 7);
   const [y, m] = monthKey.split("-").map(Number);
   const monthEnd = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
-  const funnel = await dealFunnel(actor, { from: startOfDayInTz(`${monthKey}-01`), to: startOfDayInTz(monthEnd), consultantId: global ? sp.consultora || null : actor.id });
+  const nextDay = (k: string) => dayKey(new Date(new Date(`${k}T12:00:00Z`).getTime() + 86400_000));
+  const periodFrom = bySigned ? (signedFrom ?? "2000-01-01") : `${monthKey}-01`;
+  const periodTo = bySigned ? (signedTo ? nextDay(signedTo) : nextDay(dayKey(new Date()))) : monthEnd;
+  const funnel = await dealFunnel(actor, { from: startOfDayInTz(periodFrom), to: startOfDayInTz(periodTo), consultantId: global ? sp.consultora || null : actor.id });
+  // com o filtro de contrato, o VGL é a soma exata dos contratos listados (mesma conta dos Fechamentos)
+  const vgl = bySigned
+    ? (() => {
+        const won = opps.filter((o) => o.status === "CLOSED_WON");
+        return {
+          totalCents: won.reduce((a, o) => a + (o.contractValueCents ?? 0), 0),
+          contracts: won.length,
+          lease: won.filter((o) => o.dealType === "LEASE").length,
+          intermediation: won.filter((o) => o.dealType === "INTERMEDIATION").length,
+        };
+      })()
+    : funnel.vgl;
   const maxReach = Math.max(1, funnel.total);
   const brl = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
   const keep = (over: Record<string, string | null>) => {
@@ -61,6 +76,8 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
   });
   const br = (k: string) => k.split("-").reverse().slice(0, 2).join("/");
   const signedLabel = signedMonth ? `${months.find((x) => x.k === signedMonth)?.label ?? signedMonth} (${br(signedFrom!)} a ${br(signedTo!)})` : signedFrom || signedTo ? `${signedFrom ? fmt.date(new Date(`${signedFrom}T15:00:00Z`)) : "…"} a ${signedTo ? fmt.date(new Date(`${signedTo}T15:00:00Z`)) : "…"}` : null;
+  const periodName = bySigned ? (signedMonth ? (months.find((x) => x.k === signedMonth)?.label ?? signedMonth) : "do período") : "do mês";
+  const panelPeriod = !signedMonth && (sp.de || sp.ate);
   const cards: BoardCard[] = withIdle.map((o) => ({
     id: o.id,
     version: o.version,
@@ -90,9 +107,9 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
         }
       />
 
-      <section aria-label="Funil do mês" className="mb-6 grid gap-3 lg:grid-cols-[1fr_280px]">
+      <section aria-label={`Funil ${periodName}`} className="mb-6 grid gap-3 lg:grid-cols-[1fr_280px]">
         <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
-          <p className="mb-3 text-[12px] font-bold tracking-[0.12em] text-ink-3 uppercase">Funil do mês · {funnel.total} negócio{funnel.total === 1 ? "" : "s"} com 1ª visita no mês</p>
+          <p className="mb-3 text-[12px] font-bold tracking-[0.12em] text-ink-3 uppercase">{bySigned ? <>Funil · {funnel.total} negócio{funnel.total === 1 ? "" : "s"} com 1ª visita em {signedLabel}</> : <>Funil do mês · {funnel.total} negócio{funnel.total === 1 ? "" : "s"} com 1ª visita no mês</>}</p>
           <ul className="space-y-1.5">
             {funnel.reached.map((r) => (
               <li key={r.stage} className="grid grid-cols-[minmax(0,250px)_1fr_auto] items-center gap-3 text-[13px]">
@@ -111,11 +128,11 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
           <p className="mt-3 text-[12px] text-ink-3">Barra: quantos chegaram à etapa. “caiu”: quantos caíram nela. “d”: dias, em média, até a etapa seguinte.</p>
         </div>
         <div className="rounded-3xl border border-line bg-surface p-5 shadow-card">
-          <p className="text-[12px] font-bold tracking-[0.12em] text-ink-3 uppercase">VGL do mês</p>
-          <p className="num mt-2 text-[30px] leading-none font-bold tracking-[-0.03em]">{brl(funnel.vgl.totalCents)}</p>
+          <p className="text-[12px] font-bold tracking-[0.12em] text-ink-3 uppercase">{bySigned ? <>VGL · <span className="normal-case">{signedLabel}</span></> : "VGL do mês"}</p>
+          <p className="num mt-2 text-[30px] leading-none font-bold tracking-[-0.03em]">{brl(vgl.totalCents)}</p>
           <p className="mt-2 text-[13px] text-ink-3">
-            {funnel.vgl.contracts} contrato{funnel.vgl.contracts === 1 ? "" : "s"} assinado{funnel.vgl.contracts === 1 ? "" : "s"}
-            {funnel.vgl.contracts ? ` · ${funnel.vgl.lease} locação · ${funnel.vgl.intermediation} intermediação` : ""}
+            {vgl.contracts} contrato{vgl.contracts === 1 ? "" : "s"} assinado{vgl.contracts === 1 ? "" : "s"}
+            {vgl.contracts ? ` · ${vgl.lease} locação · ${vgl.intermediation} intermediação` : ""}
           </p>
         </div>
       </section>
@@ -126,6 +143,19 @@ export default async function OppsPage({ searchParams }: { searchParams: Promise
         </summary>
         <form className="mt-3 grid gap-x-3 rounded-3xl border border-line bg-surface p-5 shadow-card sm:grid-cols-3">
           {board && <input type="hidden" name="vista" value="quadro" />}
+          {panelPeriod && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 sm:col-span-3">
+              {sp.de && <input type="hidden" name="de" value={sp.de} />}
+              {sp.ate && <input type="hidden" name="ate" value={sp.ate} />}
+              <span className="inline-flex min-h-9 items-center gap-2 rounded-full bg-tint px-4 text-sm font-semibold">
+                Contrato assinado de {signedLabel}
+                <Link href={keep({ de: null, ate: null })} className="text-ink-3 hover:text-ink" aria-label="Remover período">
+                  ✕
+                </Link>
+              </span>
+              <span className="text-[12px] text-ink-3">Período vindo do painel. Escolher um mês abaixo substitui.</span>
+            </div>
+          )}
           {!board && (
             <Field label="Situação" htmlFor="situacao">
               <Select id="situacao" name="situacao" defaultValue={sp.situacao ?? "OPEN"}>
