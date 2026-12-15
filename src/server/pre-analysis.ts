@@ -25,6 +25,7 @@ import { log } from "@/lib/log";
 import { notifyUser } from "./notify";
 import { readFiles, saveFiles, type IncomingFile } from "./pre-analysis-files";
 import { dayKey } from "@/lib/time";
+import { hasLeft } from "./team-exit";
 import type { PreAnalysisStatus } from "@/generated/prisma/enums";
 
 const DAY = 86400_000;
@@ -386,7 +387,7 @@ const fmtDay = (d: Date) => d.toISOString().slice(0, 10).split("-").reverse().sl
 /** Consultora escolhida no envio (pré-análise ou proposta): ativa; ausente só com confirmação explícita. */
 export async function assignableConsultant(consultantId: string, confirmAway: boolean, now = new Date()) {
   const consultant = await db.user.findUnique({ where: { id: consultantId } });
-  if (!consultant || consultant.role !== "CONSULTANT" || !consultant.active) throw new AppError("VALIDATION", "Escolha uma consultora ativa.", { consultantId: "Consultora inválida." });
+  if (!consultant || consultant.role !== "CONSULTANT" || !consultant.active || hasLeft(consultant.leavesOn, now)) throw new AppError("VALIDATION", "Escolha uma consultora ativa.", { consultantId: "Consultora inválida." });
   if (isAway(consultant.awayUntil, now) && !confirmAway) {
     throw new AppError("VALIDATION", `${consultant.name.split(" ")[0]} está ausente até ${fmtDay(consultant.awayUntil!)}. Escolha outra consultora ou confirme o envio.`, { confirmAway: "Consultora ausente." });
   }
@@ -399,7 +400,8 @@ export async function assignableConsultant(consultantId: string, confirmAway: bo
  * Pré-análises e propostas dividem a mesma vez: quem recebeu a última de qualquer uma das duas não é a próxima.
  */
 export async function assignmentQueue(now = new Date()) {
-  const consultants = await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true, awayUntil: true }, orderBy: { name: "asc" } });
+  // quem já passou do último dia na equipe sai da vez (mesmo antes de a conta ser desativada)
+  const consultants = (await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true, awayUntil: true, leavesOn: true }, orderBy: { name: "asc" } })).filter((c) => !hasLeft(c.leavesOn, now));
   if (!consultants.length) return [];
   const ids = consultants.map((c) => c.id);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 3));

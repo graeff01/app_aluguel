@@ -8,7 +8,7 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { InlineAction } from "@/components/inline-action";
 import { Field, Input, PageHeader, Section, Select } from "@/components/ui";
-import { addAliasAction, endSessionsAction, removeAliasAction, resetLinkAction, resetOnboardingAction, setAwayAction, tempPasswordAction, updateUserAction } from "@/app/actions/admin";
+import { addAliasAction, endSessionsAction, removeAliasAction, resetLinkAction, resetOnboardingAction, setAwayAction, setLeaveDateAction, tempPasswordAction, updateUserAction } from "@/app/actions/admin";
 import { isAway } from "@/server/pre-analysis";
 import { setAftercareAction } from "@/app/actions/proposals";
 
@@ -25,7 +25,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
       <Link href="/config/usuarios" className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink">
         ← Usuários
       </Link>
-      <PageHeader title={u.name} subtitle={`${ROLE_LABEL[u.role]} · ${u.email} · ${u._count.visits} visitas · ${u.active ? "ativo" : `desativado em ${u.deactivatedAt ? fmt.date(u.deactivatedAt) : "—"}`}`} />
+      <PageHeader title={u.name} subtitle={`${ROLE_LABEL[u.role]} · ${u.email} · ${u._count.visits} visitas · ${u.active ? (u.leavesOn ? `ativo · último dia ${fmt.date(new Date(u.leavesOn.toISOString().slice(0, 10) + "T15:00:00Z"))}` : "ativo") : `${u.leavesOn ? "saiu da equipe" : "desativado"} em ${u.deactivatedAt ? fmt.date(u.deactivatedAt) : "—"}`}`} />
       {!editable ? (
         <p className="text-ink-2">Somente o administrador pode alterar este usuário.</p>
       ) : (
@@ -109,6 +109,31 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
               </ActionForm>
             </div>
           </Section>
+          {u.role === "CONSULTANT" && u.active && u.id !== actor.id && (
+            <Section title="Saída da equipe">
+              <div className="max-w-xl rounded-3xl border border-line bg-surface p-5 shadow-card">
+                <p className="mb-3 text-ink-2">
+                  {u.leavesOn
+                    ? `Último dia: ${u.leavesOn.toISOString().slice(0, 10).split("-").reverse().join("/")}. No dia seguinte ${u.name.split(" ")[0]} sai do rodízio e a conta é desativada.`
+                    : "Informe o último dia da consultora na equipe. Até lá tudo segue normal; no dia seguinte ela para de contar a vez no rodízio e a conta é desativada."}
+                </p>
+                <ActionForm action={setLeaveDateAction} confirm={`Confirmar a data de saída de ${u.name}?`}>
+                  <input type="hidden" name="userId" value={u.id} />
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Último dia na equipe (inclusive)" htmlFor="leavesOn">
+                      <Input id="leavesOn" name="leavesOn" type="date" defaultValue={u.leavesOn ? u.leavesOn.toISOString().slice(0, 10) : ""} />
+                    </Field>
+                    <SubmitButton variant="secondary" className="mb-5">
+                      Salvar
+                    </SubmitButton>
+                  </div>
+                  <p className="text-[12px] text-ink-3">
+                    Nada é apagado: visitas, negócios, metas e indicadores dos meses anteriores continuam com o nome dela no painel e nos relatórios. Data que já passou desativa na hora. Deixe em branco e salve para cancelar a saída.
+                  </p>
+                </ActionForm>
+              </div>
+            </Section>
+          )}
           {u.role === "CONSULTANT" && u.active && (
             <Section title="Ausência (folga, férias)">
               <div className="max-w-xl rounded-3xl border border-line bg-surface p-5 shadow-card">

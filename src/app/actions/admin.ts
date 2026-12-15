@@ -1,4 +1,5 @@
 "use server";
+import { setLeaveDate } from "@/server/team-exit";
 import { GOOGLE_EVENT_COLORS } from "@/lib/event-colors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -505,4 +506,8 @@ export async function removeDemoDataAction(_: ActionState, _fd: FormData) {
     const n = await removeDemoData(actor);
     return n ? `Removidas ${n} visitas de demonstração.` : "Não havia dados de demonstração.";
   }));
+}
+
+export async function setLeaveDateAction(_: ActionState, fd: FormData) {
+  return done(await runAction(async (actor) => setLeaveDate(actor, str(fd, "userId"), str(fd, "leavesOn"))));
 }

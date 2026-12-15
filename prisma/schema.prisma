@@ -44,6 +44,8 @@ model User {
   googleSub          String?   @unique
   /// consultora ausente (folga/férias) até esta data, inclusive: o rodízio da pré-análise pula
   awayUntil          DateTime? @db.Date
+  /// último dia na equipe (inclusive): até lá segue normal; no dia seguinte sai do rodízio e a conta é desativada (histórico preservado)
+  leavesOn           DateTime? @db.Date
   /// pós-contrato ligado (contato de boas-vindas e pedido de indicação) desde esta data; null = desligado
   aftercareSince     DateTime?
   role          Role

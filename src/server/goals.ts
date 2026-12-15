@@ -178,8 +178,13 @@ export async function individualGoals(now = new Date(), onlyUserId?: string) {
   const rows = await db.monthlyGoal.findMany({ where: { year }, orderBy: { month: "asc" } });
   const row = buildGoalYear(year, rows, now).months.find((r) => r.month === month);
   if (!row) return null;
-  const consultants = await db.user.findMany({ where: { role: "CONSULTANT", active: true, ...(onlyUserId ? { id: onlyUserId } : {}) }, select: { id: true, name: true }, orderBy: { name: "asc" } });
-  const headcount = row.consultants || (onlyUserId ? await db.user.count({ where: { role: "CONSULTANT", active: true } }) : consultants.length);
+  // quem saiu durante o mês continua no quadro do mês (com o que fechou até sair)
+  const consultants = await db.user.findMany({
+    where: { role: "CONSULTANT", OR: [{ active: true }, { deactivatedAt: { gte: dateOnlyFromKey(cm.from) } }], ...(onlyUserId ? { id: onlyUserId } : {}) },
+    select: { id: true, name: true, active: true },
+    orderBy: { name: "asc" },
+  });
+  const headcount = row.consultants || (onlyUserId ? await db.user.count({ where: { role: "CONSULTANT", active: true } }) : consultants.filter((c) => c.active).length);
   if (!headcount) return null;
   const signed = await db.opportunity.findMany({
     where: { status: "CLOSED_WON", closedAt: { gte: dateOnlyFromKey(cm.from), lte: dateOnlyFromKey(cm.to) }, closedResponsibleId: { in: consultants.map((c) => c.id) } },
