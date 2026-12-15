@@ -38,3 +38,21 @@ describe("saída da equipe", () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: u.b.id } })).active).toBe(false);
   });
 });
+
+describe("ausência por atestado", () => {
+  it("pula a consultora enquanto está fora e, na volta, alterna sem compensar a vez", async () => {
+    await db.user.update({ where: { id: u.a.id }, data: { awayUntil: new Date("2026-12-19T00:00:00Z"), awayReason: "Atestado" } });
+    const jasmin = await db.user.create({ data: { name: "Jasmin", email: "j@exemplo.test", role: "PRE_SERVICE" } });
+    const send = (to: string, at: string) => db.preAnalysis.create({ data: { createdById: jasmin.id, consultantId: to, fullName: "Cliente", incomeBand: "4a6k", createdAt: new Date(at) } });
+    const q = await assignmentQueue(new Date("2026-12-16T15:00:00Z"));
+    expect(q.find((c) => c.id === u.a.id)).toMatchObject({ away: true, awayReason: "Atestado", isNext: false });
+    // durante o atestado: 3 seguidas para a B
+    await send(u.a.id, "2026-12-01T12:00:00Z");
+    for (const d of ["16", "17", "18"]) await send(u.b.id, `2026-12-${d}T12:00:00Z`);
+    // volta: recebe a próxima e depois alterna (não fica 3 seguidas)
+    const back = new Date("2026-12-21T12:00:00Z");
+    expect((await assignmentQueue(back)).find((c) => c.isNext)!.id).toBe(u.a.id);
+    await send(u.a.id, "2026-12-21T12:30:00Z");
+    expect((await assignmentQueue(back)).find((c) => c.isNext)!.id).toBe(u.b.id);
+  });
+});

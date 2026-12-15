@@ -473,11 +473,12 @@ export async function setAwayAction(_: ActionState, fd: FormData) {
     assert(canManageUser(actor, target.role));
     const raw = str(fd, "awayUntil");
     if (raw && !isDayKey(raw)) throw new AppError("VALIDATION", "Data inválida.", { awayUntil: "Data inválida." });
+    const reason = ["Folga", "Férias", "Atestado"].includes(str(fd, "awayReason")) ? str(fd, "awayReason") : null;
     await db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: target.id }, data: { awayUntil: raw ? dateOnlyFromKey(raw) : null } });
-      await audit(tx, { actorId: actor.id, action: "user.away_set", entityType: "User", entityId: target.id, changes: { ate: raw || null } });
+      await tx.user.update({ where: { id: target.id }, data: { awayUntil: raw ? dateOnlyFromKey(raw) : null, awayReason: raw ? reason : null } });
+      await audit(tx, { actorId: actor.id, action: "user.away_set", entityType: "User", entityId: target.id, changes: { ate: raw || null, motivo: raw ? reason : null } });
     });
-    return raw ? `Ausente até ${raw.split("-").reverse().join("/")}: o rodízio da pré-análise pula ${target.name.split(" ")[0]}.` : "Ausência removida.";
+    return raw ? `${reason ?? "Ausente"} até ${raw.split("-").reverse().join("/")}: o rodízio da pré-análise e da proposta pula ${target.name.split(" ")[0]} e, na volta, não compensa a vez.` : "Ausência removida.";
   }));
 }
 

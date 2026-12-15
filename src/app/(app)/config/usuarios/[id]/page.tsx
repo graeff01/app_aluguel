@@ -135,16 +135,23 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
             </Section>
           )}
           {u.role === "CONSULTANT" && u.active && (
-            <Section title="Ausência (folga, férias)">
+            <Section title="Ausência (folga, férias, atestado)">
               <div className="max-w-xl rounded-3xl border border-line bg-surface p-5 shadow-card">
                 <p className="mb-3 text-ink-2">
                   {u.awayUntil && isAway(u.awayUntil)
-                    ? `Ausente até ${u.awayUntil.toISOString().slice(0, 10).split("-").reverse().join("/")} — o rodízio da pré-análise pula ela.`
-                    : "Disponível. Marque uma data para o rodízio da pré-análise pular a consultora até lá."}
+                    ? `${u.awayReason ?? "Ausente"} até ${u.awayUntil.toISOString().slice(0, 10).split("-").reverse().join("/")} — o rodízio da pré-análise e da proposta pula ela.`
+                    : "Disponível. Marque até quando ela fica fora para o rodízio da pré-análise e da proposta pular a consultora até lá."}
                 </p>
                 <ActionForm action={setAwayAction}>
                   <input type="hidden" name="userId" value={u.id} />
                   <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Motivo" htmlFor="awayReason">
+                      <Select id="awayReason" name="awayReason" defaultValue={u.awayReason ?? "Folga"}>
+                        <option>Folga</option>
+                        <option>Férias</option>
+                        <option>Atestado</option>
+                      </Select>
+                    </Field>
                     <Field label="Ausente até (inclusive)" htmlFor="awayUntil">
                       <Input id="awayUntil" name="awayUntil" type="date" defaultValue={u.awayUntil ? u.awayUntil.toISOString().slice(0, 10) : ""} />
                     </Field>
@@ -152,7 +159,9 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
                       Salvar
                     </SubmitButton>
                   </div>
-                  <p className="text-[12px] text-ink-3">Deixe em branco e salve para remover a ausência.</p>
+                  <p className="text-[12px] text-ink-3">
+                    Na volta, o rodízio segue alternando normalmente: ela não recebe várias seguidas para &quot;compensar&quot; os dias fora. Deixe a data em branco e salve para remover a ausência.
+                  </p>
                 </ActionForm>
               </div>
             </Section>

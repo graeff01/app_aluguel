@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { cx } from "@/components/ui";
 
-export type QueueItem = { id: string; name: string; away: boolean; awayUntil: string | null; lastAt: Date | null; monthCount: number; openCount: number; isNext: boolean; isLast: boolean };
+export type QueueItem = { id: string; name: string; away: boolean; awayUntil: string | null; awayReason?: string | null; lastAt: Date | null; monthCount: number; openCount: number; isNext: boolean; isLast: boolean };
 
 const ago = (d: Date) => {
   const min = Math.round((Date.now() - new Date(d).getTime()) / 60_000);
@@ -47,7 +47,7 @@ export function ConsultantPicker({ consultants, error }: { consultants: QueueIte
                 <span className="mt-1.5 flex flex-wrap gap-1.5">
                   {c.isNext && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Próxima da vez</span>}
                   {c.isLast && <span className="rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-bold text-ink-2">Última a receber</span>}
-                  {c.away && <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-[11px] font-bold text-warn">Ausente até {c.awayUntil}</span>}
+                  {c.away && <span className="rounded-full bg-warn-soft px-2.5 py-0.5 text-[11px] font-bold text-warn">{c.awayReason ?? "Ausente"} até {c.awayUntil}</span>}
                 </span>
               </span>
               <span aria-hidden className={cx("grid size-6 shrink-0 place-items-center rounded-full border-2", on ? "border-accent bg-accent text-white" : "border-line-strong")}>

@@ -15,7 +15,7 @@ export default async function NewStaffVisitPage({ searchParams }: { searchParams
   const actor = await requireActor({ preService: true });
   if (!isPreService(actor) && !hasGlobalView(actor)) notFound();
   const today = dayKey(new Date());
-  const consultants = await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true, awayUntil: true }, orderBy: { name: "asc" } });
+  const consultants = await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true, awayUntil: true, awayReason: true }, orderBy: { name: "asc" } });
   const counts = await db.visit.groupBy({ by: ["consultantId"], where: { excluded: false, status: "SCHEDULED", scheduledStart: { gte: startOfDayInTz(today), lt: endOfDayInTz(today) } }, _count: { _all: true } });
   const byId = new Map(counts.map((c) => [c.consultantId, c._count._all]));
   // remarcar a partir de uma visita (remarcada / não compareceu / cancelada): já vem com cliente, imóveis e consultora
@@ -39,7 +39,7 @@ export default async function NewStaffVisitPage({ searchParams }: { searchParams
       <StaffVisitForm
         today={today}
         initial={{ date: /^\d{4}-\d{2}-\d{2}$/.test(sp.data ?? "") && sp.data! >= today ? sp.data! : today, time: /^\d{2}:\d{2}$/.test(sp.hora ?? "") ? sp.hora! : "", duration: ["30", "45", "60", "90", "120"].includes(sp.duracao ?? "") ? sp.duracao! : "60", back: sp.volta === "google" ? "google" : "", from }}
-        consultants={consultants.map((c) => ({ id: c.id, name: c.name, away: isAway(c.awayUntil) ? c.awayUntil!.toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/") : null, today: byId.get(c.id) ?? 0 }))}
+        consultants={consultants.map((c) => ({ id: c.id, name: c.name, away: isAway(c.awayUntil) ? `${c.awayReason ? `${c.awayReason} até` : "Ausente até"} ${c.awayUntil!.toISOString().slice(0, 10).split("-").reverse().slice(0, 2).join("/")}` : null, today: byId.get(c.id) ?? 0 }))}
       />
     </>
   );

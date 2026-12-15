@@ -105,7 +105,7 @@ export function StaffVisitForm({ consultants, today, initial }: { consultants: C
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[16px] font-bold">{c.name}</span>
                     <span className="block text-[12px] text-ink-3">{c.today ? `${c.today} visita${c.today > 1 ? "s" : ""} hoje` : "Nenhuma visita hoje"}</span>
-                    {c.away && <span className="mt-1 inline-block rounded-full bg-warn-soft px-2.5 py-0.5 text-[11px] font-bold text-warn">Ausente até {c.away}</span>}
+                    {c.away && <span className="mt-1 inline-block rounded-full bg-warn-soft px-2.5 py-0.5 text-[11px] font-bold text-warn">{c.away}</span>}
                   </span>
                 </label>
               ))}

@@ -389,7 +389,7 @@ export async function assignableConsultant(consultantId: string, confirmAway: bo
   const consultant = await db.user.findUnique({ where: { id: consultantId } });
   if (!consultant || consultant.role !== "CONSULTANT" || !consultant.active || hasLeft(consultant.leavesOn, now)) throw new AppError("VALIDATION", "Escolha uma consultora ativa.", { consultantId: "Consultora inválida." });
   if (isAway(consultant.awayUntil, now) && !confirmAway) {
-    throw new AppError("VALIDATION", `${consultant.name.split(" ")[0]} está ausente até ${fmtDay(consultant.awayUntil!)}. Escolha outra consultora ou confirme o envio.`, { confirmAway: "Consultora ausente." });
+    throw new AppError("VALIDATION", `${consultant.name.split(" ")[0]} está ${consultant.awayReason === "Atestado" ? "de atestado" : consultant.awayReason === "Férias" ? "de férias" : "ausente"} até ${fmtDay(consultant.awayUntil!)}. Escolha outra consultora ou confirme o envio.`, { confirmAway: "Consultora ausente." });
   }
   return consultant;
 }
@@ -401,7 +401,7 @@ export async function assignableConsultant(consultantId: string, confirmAway: bo
  */
 export async function assignmentQueue(now = new Date()) {
   // quem já passou do último dia na equipe sai da vez (mesmo antes de a conta ser desativada)
-  const consultants = (await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true, awayUntil: true, leavesOn: true }, orderBy: { name: "asc" } })).filter((c) => !hasLeft(c.leavesOn, now));
+  const consultants = (await db.user.findMany({ where: { role: "CONSULTANT", active: true }, select: { id: true, name: true, awayUntil: true, awayReason: true, leavesOn: true }, orderBy: { name: "asc" } })).filter((c) => !hasLeft(c.leavesOn, now));
   if (!consultants.length) return [];
   const ids = consultants.map((c) => c.id);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 3));
@@ -426,7 +426,7 @@ export async function assignmentQueue(now = new Date()) {
     const prev = lastAt.get(l.consultantId);
     if (l._max.createdAt && (!prev || l._max.createdAt > prev)) lastAt.set(l.consultantId, l._max.createdAt);
   }
-  const rows = consultants.map((c) => ({ id: c.id, name: c.name, away: isAway(c.awayUntil, now), awayUntil: c.awayUntil ? fmtDay(c.awayUntil) : null, lastAt: lastAt.get(c.id) ?? null, monthCount: monthCount.get(c.id) ?? 0, openCount: openCount.get(c.id) ?? 0 }));
+  const rows = consultants.map((c) => ({ id: c.id, name: c.name, away: isAway(c.awayUntil, now), awayUntil: c.awayUntil ? fmtDay(c.awayUntil) : null, awayReason: c.awayReason, lastAt: lastAt.get(c.id) ?? null, monthCount: monthCount.get(c.id) ?? 0, openCount: openCount.get(c.id) ?? 0 }));
   // ausentes saem da vez (se todas estiverem ausentes, segue o rodízio normal)
   const available = rows.some((r) => !r.away) ? rows.filter((r) => !r.away) : rows;
   // vez: quem está há mais tempo sem receber pelo rodízio (sem olhar quantas estão em aberto)
