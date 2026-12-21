@@ -6,7 +6,7 @@ import { createStaffVisitAction } from "@/app/actions/visits";
 import { classifyTitle, DEFAULT_PATTERNS, parseVisitEvent } from "@/lib/parser";
 import { extractClientData } from "@/lib/extract";
 
-type Consultant = { id: string; name: string; away: string | null; today: number };
+type Consultant = { id: string; name: string; away: string | null; today: number; isNext: boolean };
 
 /** Lê uma mensagem colada: título no padrão da agenda ("Visita clt - Ana 123 - cod 1;2 - 51 9…") ou a mensagem do cliente. */
 function readPasted(text: string) {
@@ -23,7 +23,8 @@ function readPasted(text: string) {
 }
 
 export function StaffVisitForm({ consultants, today, initial }: { consultants: Consultant[]; today: string; initial?: { date: string; time: string; duration: string; back: string; /** remarcação: dados da visita anterior */ from?: { id: string; clientName: string; externalRef: string; phoneRaw: string; codes: string; consultantId: string } } }) {
-  const [chosen, setChosen] = useState(initial?.from?.consultantId ?? "");
+  // remarcação: a mesma consultora; visita nova: já vem marcada a da vez (pode trocar)
+  const [chosen, setChosen] = useState(initial?.from?.consultantId ?? consultants.find((c) => c.isNext)?.id ?? "");
   const [pasted, setPasted] = useState("");
   const [filled, setFilled] = useState<string[] | null>(null);
   const requestId = useMemo(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`), []);
@@ -97,19 +98,26 @@ export function StaffVisitForm({ consultants, today, initial }: { consultants: C
             </div>
           </div>
           <fieldset className="mb-5">
-            <legend className="mb-2 text-sm font-semibold text-ink">Consultora</legend>
+            <legend className="mb-1 text-sm font-semibold text-ink">Consultora</legend>
+            {!initial?.from && <p className="mb-2 text-[13px] text-ink-3">Rodízio: a da vez é quem está há mais tempo sem receber uma visita nova. Toque em outra se precisar.</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               {consultants.map((c) => (
                 <label key={c.id} className={cx("press relative flex cursor-pointer items-center gap-3 rounded-[22px] border-2 bg-surface p-4 transition", chosen === c.id ? "border-accent" : "border-line hover:border-line-strong")}>
                   <input type="radio" name="consultantId" value={c.id} checked={chosen === c.id} onChange={() => setChosen(c.id)} className="sr-only" required />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[16px] font-bold">{c.name}</span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-[16px] font-bold">{c.name}</span>
+                      {c.isNext && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold text-white">Próxima da vez</span>}
+                    </span>
                     <span className="block text-[12px] text-ink-3">{c.today ? `${c.today} visita${c.today > 1 ? "s" : ""} hoje` : "Nenhuma visita hoje"}</span>
                     {c.away && <span className="mt-1 inline-block rounded-full bg-warn-soft px-2.5 py-0.5 text-[11px] font-bold text-warn">{c.away}</span>}
                   </span>
                 </label>
               ))}
             </div>
+            {!initial?.from && chosen && !consultants.find((c) => c.id === chosen)?.isNext && consultants.some((c) => c.isNext) && (
+              <p className="mt-2 text-[13px] font-semibold text-accent-strong">Fora do rodízio: pela vez, seria {consultants.find((c) => c.isNext)?.name.split(" ")[0]}.</p>
+            )}
             <FieldError state={st} name="consultantId" />
           </fieldset>
           <Field label="Observação para a consultora (opcional)" htmlFor="note" hint="Vai na descrição do evento. Não coloque CPF ou documentos.">

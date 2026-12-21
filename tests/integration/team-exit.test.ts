@@ -56,3 +56,28 @@ describe("ausência por atestado", () => {
     expect((await assignmentQueue(back)).find((c) => c.isNext)!.id).toBe(u.b.id);
   });
 });
+
+describe("vez das visitas", () => {
+  it("próxima é quem está há mais tempo sem visita nova; remarcação e as que ela mesma agendou não contam", async () => {
+    const { visitQueue } = await import("@/server/visit-queue");
+    const jasmin = await db.user.create({ data: { name: "Jasmin", email: "j2@exemplo.test", role: "PRE_SERVICE" } });
+    const mk = (consultantId: string, createdAt: string, extra: Record<string, unknown> = {}) => {
+      const start = new Date("2026-12-22T15:00:00Z");
+      return db.visit.create({ data: { origin: "MANUAL", assignmentStatus: "MANUAL", clientName: "C", propertyCode: "1", consultantId, scheduledById: jasmin.id, scheduledStart: start, scheduledEnd: new Date(start.getTime() + 3600_000), createdAt: new Date(createdAt), ...extra } });
+    };
+    const NOW = new Date("2026-12-21T15:00:00Z");
+    const a1 = await mk(u.a.id, "2026-12-20T12:00:00Z");
+    await mk(u.b.id, "2026-12-21T10:00:00Z");
+    expect((await visitQueue(NOW)).get(u.a.id)!.isNext).toBe(true);
+    // B recebe uma remarcação e agenda uma própria: não muda a vez
+    await mk(u.b.id, "2026-12-21T11:00:00Z", { rescheduledFromId: a1.id });
+    await mk(u.a.id, "2026-12-21T12:00:00Z", { scheduledById: u.a.id });
+    expect((await visitQueue(NOW)).get(u.a.id)!.isNext).toBe(true);
+    // A recebe uma nova: vez passa para B
+    await mk(u.a.id, "2026-12-21T13:00:00Z");
+    expect((await visitQueue(NOW)).get(u.b.id)!.isNext).toBe(true);
+    // B de atestado: vez fica com A
+    await db.user.update({ where: { id: u.b.id }, data: { awayUntil: new Date("2026-12-23T00:00:00Z"), awayReason: "Atestado" } });
+    expect((await visitQueue(NOW)).get(u.a.id)!.isNext).toBe(true);
+  });
+});
