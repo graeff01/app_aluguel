@@ -37,7 +37,12 @@ export default async function SearchesPage({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-3xl">
       <p className="mb-1 text-xs font-semibold tracking-[0.14em] text-accent-strong uppercase">Clientes</p>
       <h1 className="text-[30px] leading-tight font-bold tracking-[-0.035em]">Clientes em busca</h1>
-      <p className="mt-1.5 mb-5 text-[15px] text-ink-2">Recusaram um imóvel, mas continuam procurando. Ofereça outras opções antes que aluguem em outro lugar.</p>
+      <div className="mt-1.5 mb-5 flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-xl text-[15px] text-ink-2">Recusaram um imóvel, ou nem chegaram a visitar, mas continuam procurando. Ofereça outras opções antes que aluguem em outro lugar.</p>
+        <Link href="/em-busca/nova" className="press inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-[14px] font-semibold text-on-primary">
+          + Adicionar cliente
+        </Link>
+      </div>
 
       {stats && (
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -85,7 +90,7 @@ export default async function SearchesPage({ searchParams }: { searchParams: Pro
         <div className="rounded-[26px] border border-dashed border-line-strong px-6 py-10 text-center">
           <p className="text-[16px] font-semibold">{tab === "ativas" ? "Nenhum cliente em busca agora." : "Nenhuma busca encerrada."}</p>
           {tab === "ativas" && (
-            <p className="mt-1 text-[14px] text-ink-3">Ao registrar uma visita negativa, marque “Cliente segue procurando outro imóvel”. No negócio que caiu, use “Cliente segue em busca”.</p>
+            <p className="mt-1 text-[14px] text-ink-3">Ao registrar uma visita negativa, marque “Cliente segue procurando outro imóvel”. No negócio que caiu, use “Cliente segue em busca”. Cliente que nem visitou: “+ Adicionar cliente”.</p>
           )}
         </div>
       ) : (

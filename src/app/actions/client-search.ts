@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { runAction, str, type ActionState } from "@/lib/action";
-import { closeClientSearch, logSearchContact, startClientSearch, updateSearchProfile } from "@/server/client-search";
+import { closeClientSearch, logSearchContact, startClientSearch, startManualSearch, updateSearchProfile } from "@/server/client-search";
 
 const profileOf = (fd: FormData) => ({
   maxBudget: str(fd, "maxBudget"),
@@ -44,6 +44,19 @@ export async function closeSearchAction(_: ActionState, fd: FormData): Promise<A
   if (s.ok) {
     revalidatePath("/", "layout");
     redirect("/em-busca");
+  }
+  return s;
+}
+
+/** Cliente em busca adicionado à mão (sem visita negativa: cancelou, não veio ou só conversou). */
+export async function startManualSearchAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let id = "";
+  const s = await runAction(async (a) => {
+    id = (await startManualSearch(a, { name: str(fd, "name"), phone: str(fd, "phone"), consultantId: str(fd, "consultantId"), origin: str(fd, "origin") }, profileOf(fd))).id;
+  });
+  if (s.ok && id) {
+    revalidatePath("/", "layout");
+    redirect(`/em-busca/${id}?novo=1`);
   }
   return s;
 }

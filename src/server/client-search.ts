@@ -17,6 +17,8 @@ import { AppError, notFound } from "@/lib/errors";
 import { assert, canViewOpportunity, canViewVisit, hasGlobalView, visitScope, type AuthzActor } from "@/lib/authz";
 import { addDays, dateOnlyFromKey, dateOnlyKey, dayKey } from "@/lib/time";
 import { parseMoney } from "./pre-analysis";
+import { resolveClient } from "./clients";
+import { normalizePhone } from "@/lib/phone";
 import { learnFromRejection, REJECT_REASONS, type LearnedRules, type RejectReason, type RejectedListing } from "./site-search";
 
 export const SEARCH_STALE_DAYS = 7;
@@ -99,6 +101,30 @@ export async function startClientSearch(actor: AuthzActor, from: { visitId?: str
   if (actor.role === "CONSULTANT") consultantId = actor.id;
   if (!consultantId) throw new AppError("VALIDATION", "Defina a consultora responsável pela visita antes.");
 
+  return openSearch(actor, { clientId, consultantId, sourceVisitId, origin, kind: from.visitId ? "visita" : "negócio" }, profile, now);
+}
+
+/**
+ * Cliente em busca adicionado à mão: o cliente nem chegou a visitar (cancelou, não veio ou só conversou), mas está
+ * procurando imóvel. Liga à ficha do cliente pelo telefone (ou cria uma).
+ */
+export async function startManualSearch(actor: AuthzActor, input: { name: string; phone: string; consultantId?: string; origin?: string }, profile: SearchProfileInput = {}, now = new Date()) {
+  assert(hasGlobalView(actor) || actor.role === "CONSULTANT");
+  const name = input.name.trim().replace(/\s+/g, " ").slice(0, 120);
+  if (name.length < 2) throw new AppError("VALIDATION", "Informe o nome do cliente.", { name: "Obrigatório." });
+  const phone = normalizePhone(input.phone);
+  if (!phone.valid || !phone.normalized) throw new AppError("VALIDATION", "Informe um telefone válido (com DDD).", { phone: "Telefone inválido." });
+  const consultantId = actor.role === "CONSULTANT" ? actor.id : input.consultantId;
+  const consultant = consultantId ? await db.user.findUnique({ where: { id: consultantId } }) : null;
+  if (!consultant || consultant.role !== "CONSULTANT" || !consultant.active) throw new AppError("VALIDATION", "Escolha a consultora.", { consultantId: "Escolha a consultora." });
+  const link = await db.$transaction((tx) => resolveClient(tx, { clientName: name, phoneRaw: input.phone }));
+  if (!link.clientId) throw new AppError("VALIDATION", "Não foi possível identificar o cliente.");
+  const origin = (input.origin?.trim() || "Adicionado à mão (sem visita realizada).").slice(0, 300);
+  return openSearch(actor, { clientId: link.clientId, consultantId: consultant.id, sourceVisitId: null, origin, kind: "manual" }, profile, now);
+}
+
+async function openSearch(actor: AuthzActor, src: { clientId: string; consultantId: string; sourceVisitId: string | null; origin: string; kind: string }, profile: SearchProfileInput, now: Date) {
+  const { clientId, consultantId, sourceVisitId, origin } = src;
   const data = parseProfile(profile);
   const active = await db.clientSearch.findFirst({ where: { clientId, status: "ACTIVE" } });
   if (active) {
@@ -128,7 +154,7 @@ export async function startClientSearch(actor: AuthzActor, from: { visitId?: str
           note: (data.note as string | null | undefined) ?? origin,
         },
       });
-      await audit(tx, { actorId: actor.id, action: "client_search.started", entityType: "ClientSearch", entityId: s.id, changes: { origem: from.visitId ? "visita" : "negócio" } });
+      await audit(tx, { actorId: actor.id, action: "client_search.started", entityType: "ClientSearch", entityId: s.id, changes: { origem: src.kind } });
       return s;
     });
     return { id: created.id, created: true };
