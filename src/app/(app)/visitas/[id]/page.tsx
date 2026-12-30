@@ -10,7 +10,8 @@ import { ASSIGNMENT_NOTE_LABEL } from "@/lib/parser";
 import { CONFLICT_LABEL, EVALUATION_LABEL, MATCH_LABEL, OPP_STATUS_LABEL, STATUS_LABEL, revisitLabel, scheduledByConsultant, scheduledByLabel } from "@/lib/labels";
 import { Alert, Badge, KeyValue, LinkButton, Panel, Section, cx } from "@/components/ui";
 import { VisitStatusBadge } from "@/components/visit-badges";
-import { VisitAdminTools } from "./admin-tools";
+import { DeleteOwnVisit, VisitAdminTools } from "./admin-tools";
+import { canDeleteOwnManualVisit } from "@/server/visits";
 import { ContactButtons } from "@/components/contact-buttons";
 import { Tabs } from "@/components/tabs";
 import { PropertyCard } from "@/components/property-preview";
@@ -279,6 +280,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
             : []),
         ]}
       />
+      {!global && canDeleteOwnManualVisit(actor, visit) && <DeleteOwnVisit visitId={visit.id} />}
     </>
   );
 }

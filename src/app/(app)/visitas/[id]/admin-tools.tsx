@@ -38,3 +38,19 @@ export function VisitAdminTools({ visitId, consultants, currentConsultantId, exc
     </section>
   );
 }
+
+/** Visita cadastrada à mão por quem está vendo (sem evento no Google): pode apagar se duplicou com a agenda. */
+export function DeleteOwnVisit({ visitId }: { visitId: string }) {
+  return (
+    <ActionForm action={excludeVisitAction} className="mt-8 max-w-xl rounded-3xl border border-line bg-surface p-5 shadow-card" confirm="Apagar esta visita? Use quando ela ficou duplicada (ex.: também subiu da agenda Google). Ela sai das listas e dos indicadores.">
+      <h2 className="mb-1 font-semibold">Visita duplicada?</h2>
+      <p className="mb-3 text-[13px] text-ink-3">Você cadastrou esta visita à mão. Se a mesma visita também subiu da agenda Google, apague esta e registre o resultado na outra.</p>
+      <input type="hidden" name="visitId" value={visitId} />
+      <input type="hidden" name="excluded" value="1" />
+      <Field label="Motivo" htmlFor="del-note">
+        <Input id="del-note" name="note" required maxLength={300} defaultValue="Duplicada com a agenda Google" />
+      </Field>
+      <SubmitButton variant="danger">Apagar visita</SubmitButton>
+    </ActionForm>
+  );
+}

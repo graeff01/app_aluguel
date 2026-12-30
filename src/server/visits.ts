@@ -733,12 +733,20 @@ async function createManualVisitTx(actor: AuthzActor, data: z.output<typeof manu
 
 // ─────────────── Revisão (gestão) ───────────────
 
+/**
+ * Quem cadastrou a visita à mão no app (sem evento no Google) pode apagá-la — ex.: a mesma visita também subiu da
+ * agenda e ficou duplicada. Apagar = excluir: sai das listas e dos indicadores, fica só no filtro "Excluída".
+ */
+export function canDeleteOwnManualVisit(a: AuthzActor, v: { origin: string; scheduledById: string | null; sourceEventId: string | null; googleCreatedAt: Date | null; excluded: boolean }) {
+  return !v.excluded && v.origin === "MANUAL" && v.scheduledById === a.id && !v.sourceEventId && !v.googleCreatedAt;
+}
+
 export async function setVisitExcluded(actor: AuthzActor, visitId: string, excluded: boolean, note: string) {
-  assert(canReview(actor));
   if (!note.trim()) throw new AppError("VALIDATION", "Informe o motivo.");
   return db.$transaction(async (tx) => {
     const visit = await tx.visit.findUnique({ where: { id: visitId } });
     if (!visit) throw notFound();
+    assert(canReview(actor) || (excluded && canDeleteOwnManualVisit(actor, visit)));
     if (excluded) await detachVisitFromOpportunity(tx, visitId, actor.id);
     await tx.visit.update({
       where: { id: visitId },

@@ -77,7 +77,17 @@ export async function assignVisitAction(_: ActionState, fd: FormData) {
   );
 }
 export async function excludeVisitAction(_: ActionState, fd: FormData) {
-  return done(await runAction((a) => setVisitExcluded(a, str(fd, "visitId"), str(fd, "excluded") === "1", str(fd, "note")).then(() => "Atualizado.")));
+  let own: string | null = null;
+  const s = done(
+    await runAction(async (a) => {
+      await setVisitExcluded(a, str(fd, "visitId"), str(fd, "excluded") === "1", str(fd, "note"));
+      own = hasGlobalView(a) ? null : a.role === "PRE_SERVICE" ? "/agenda-do-dia" : "/minhas";
+      return "Atualizado.";
+    }),
+  );
+  // consultora apagou a própria visita duplicada: volta para Minhas visitas
+  if (s.ok && own) redirect(own);
+  return s;
 }
 export async function resolveConflictAction(_: ActionState, fd: FormData) {
   return done(await runAction((a) => resolveConflict(a, str(fd, "visitId"), str(fd, "action") as ConflictAction, str(fd, "note")).then(() => "Conflito resolvido.")));
