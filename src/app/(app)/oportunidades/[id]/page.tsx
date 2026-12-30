@@ -14,7 +14,8 @@ import { VisitCard } from "@/components/visit-card";
 import { TransferForm } from "./forms";
 import { DealForm } from "./deal-form";
 import { DealNoteForm } from "./note-form";
-import { SignedDateForm } from "./signed-date-form";
+import { ContractValueForm, SignedDateForm } from "./signed-date-form";
+import { canEditContractValue } from "@/server/deal-flow";
 
 export const metadata = { title: "Negócio" };
 
@@ -147,6 +148,11 @@ export default async function OppPage({ params, searchParams }: { params: Promis
             initialTo={para}
             canManageLists={global}
           />
+        </Section>
+      )}
+      {canEditContractValue(actor, opp) && (
+        <Section title="Valor fechado da locação" hint="Corrija se o valor mudou na assinatura. Conta no VGL, no painel e nas metas.">
+          <ContractValueForm oppId={opp.id} current={opp.contractValueCents} />
         </Section>
       )}
       {global && opp.status === "CLOSED_WON" && (

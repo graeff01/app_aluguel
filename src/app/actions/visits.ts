@@ -10,7 +10,7 @@ import { createVisitEventInGoogle, rescheduleVisit } from "@/server/reschedule";
 import { cancelOldEvent } from "@/server/google-write";
 import { createStaffVisit } from "@/server/staff-visit";
 import { staffEditVisit } from "@/server/staff-edit";
-import { moveDealStage, addDealNote, correctSignedDate } from "@/server/deal-flow";
+import { moveDealStage, addDealNote, correctSignedDate, correctContractValue } from "@/server/deal-flow";
 import { setPresence } from "@/server/presence";
 import { followUpAction } from "@/server/followups";
 import { refreshPropertyNow } from "@/server/property-preview";
@@ -355,6 +355,23 @@ export async function signedDateAction(_: ActionState, fd: FormData): Promise<Ac
     revalidatePath(`/oportunidades/${id}`);
     revalidatePath("/oportunidades");
     revalidatePath("/painel");
+  }
+  return s;
+}
+
+/** Consultora do negócio ou gestão corrige o valor fechado da locação. */
+export async function contractValueAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const id = str(fd, "oppId");
+  const s = await runAction(async (a) => {
+    await correctContractValue(a, id, { value: str(fd, "value"), note: str(fd, "note") });
+    return "Valor fechado atualizado.";
+  });
+  if (s.ok) {
+    revalidatePath(`/oportunidades/${id}`);
+    revalidatePath("/oportunidades");
+    revalidatePath("/painel");
+    revalidatePath("/metas");
+    revalidatePath("/minhas");
   }
   return s;
 }

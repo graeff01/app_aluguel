@@ -577,6 +577,14 @@ describe("fluxo pós-visita", () => {
     await correctSignedDate(u.manager, o.id, { date: "2026-10-03", note: "lançado com a data da atualização" }, NOW);
     expect(await db.opportunity.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ stage: "SIGNED", status: "CLOSED_WON", closedAt: new Date("2026-10-03T00:00:00Z"), signedAt: new Date("2026-10-03T00:00:00Z") });
 
+    // valor fechado: a consultora do negócio corrige; outra consultora não
+    const { correctContractValue } = await import("@/server/deal-flow");
+    await expect(correctContractValue(u.b, o.id, { value: "2.100,00" }, NOW)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(correctContractValue(u.a, o.id, { value: "abc" }, NOW)).rejects.toMatchObject({ code: "VALIDATION" });
+    await correctContractValue(u.a, o.id, { value: "2.100,00", note: "desconto na assinatura" }, NOW);
+    expect((await db.opportunity.findUniqueOrThrow({ where: { id: o.id } })).contractValueCents).toBe(210000);
+    expect(await db.opportunityEvent.count({ where: { opportunityId: o.id, note: { startsWith: "Valor fechado corrigido" } } })).toBe(1);
+
     await expect(go({ to: "FOLLOW" })).rejects.toMatchObject({ code: "VALIDATION" }); // pede o motivo
     await go({ to: "FOLLOW", note: "Cliente fechou outro imóvel; este foi marcado por engano" });
     expect(await db.opportunity.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ stage: null, status: "FOLLOW_UP", closedAt: null, closedResponsibleId: null, signedAt: null, lostAt: null });

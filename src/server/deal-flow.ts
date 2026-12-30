@@ -217,6 +217,29 @@ export async function correctSignedDate(actor: AuthzActor, oppId: string, input:
   });
 }
 
+/** Quem pode corrigir o valor fechado: gestão ou a consultora do negócio (responsável ou quem fechou). */
+export function canEditContractValue(a: AuthzActor, o: { status: string; responsibleId: string | null; closedResponsibleId: string | null }) {
+  return o.status === "CLOSED_WON" && (hasGlobalView(a) || o.responsibleId === a.id || o.closedResponsibleId === a.id);
+}
+
+/** Corrige o valor fechado da locação (VGL) de um negócio assinado, sem mexer na etapa. Fica no histórico. */
+export async function correctContractValue(actor: AuthzActor, oppId: string, input: { value: string; note?: string }, now = new Date()) {
+  const cents = parseMoney(input.value ?? "");
+  if (!cents) throw new AppError("VALIDATION", "Valor inválido.", { value: "Informe o valor (ex.: 2.300,00)." });
+  const note = (input.note ?? "").trim().slice(0, 300);
+  return db.$transaction(async (tx) => {
+    const opp = await tx.opportunity.findUnique({ where: { id: oppId } });
+    if (!opp || !canViewOpportunity(actor, opp)) throw notFound();
+    if (opp.status !== "CLOSED_WON") throw new AppError("INVALID_STATE", "Só negócio fechado (contrato assinado) tem valor fechado.");
+    assert(canEditContractValue(actor, opp));
+    if (opp.contractValueCents === cents) return;
+    await tx.opportunity.update({ where: { id: oppId }, data: { contractValueCents: cents, version: { increment: 1 } } });
+    const br = (c: number | null) => (c == null ? "—" : `R$ ${(c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+    await tx.opportunityEvent.create({ data: { opportunityId: oppId, fromStatus: opp.status, toStatus: opp.status, fromStage: opp.stage, toStage: null, isNote: true, note: `Valor fechado corrigido: ${br(opp.contractValueCents)} → ${br(cents)}${note ? ` — ${note}` : ""}`, authorId: actor.id, createdAt: now } });
+    await audit(tx, { actorId: actor.id, action: "deal.contract_value_corrected", entityType: "Opportunity", entityId: oppId, changes: { de: opp.contractValueCents, para: cents } });
+  });
+}
+
 /**
  * Atualização sem mudar de etapa: a consultora anota o andamento ("liguei, o cliente vai pensar até sexta").
  * Fica no histórico e conta como movimento (o negócio deixa de aparecer como parado); a etapa e o tempo nela não mudam.
