@@ -49,6 +49,8 @@ model User {
   /// último dia na equipe (inclusive): até lá segue normal; no dia seguinte sai do rodízio e a conta é desativada (histórico preservado)
   leavesOn           DateTime?        @db.Date
   vacationPeriods    VacationPeriod[]
+  /// lista da área de Férias: null = padrão (consultoras entram), true = incluída à mão, false = tirada pela gestão
+  vacationList       Boolean?
   /// pós-contrato ligado (contato de boas-vindas e pedido de indicação) desde esta data; null = desligado
   aftercareSince     DateTime?
   role               Role

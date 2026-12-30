@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/action-form";
-import { Input } from "@/components/ui";
+import { Input, Select } from "@/components/ui";
 import {
   addVacationLeaveAction,
   addVacationPeriodAction,
+  setVacationListedAction,
   updateVacationPeriodAction,
 } from "@/app/actions/vacations";
 
@@ -232,6 +233,31 @@ export function PeriodEditForm({
           </div>
         </>
       )}
+    </ActionForm>
+  );
+}
+
+/** Gestão adiciona à mão qualquer pessoa da equipe na lista de férias. */
+export function AddPersonForm({ people }: { people: { id: string; label: string }[] }) {
+  return (
+    <ActionForm action={setVacationListedAction} resetOnSuccess className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="listed" value="1" />
+      <label className="block">
+        <span className="mb-1 block text-[13px] font-semibold">Adicionar pessoa</span>
+        <Select name="userId" required defaultValue="" className="min-h-11 min-w-56">
+          <option value="" disabled>
+            Escolha
+          </option>
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <SubmitButton className="min-h-11" variant="secondary">
+        Adicionar
+      </SubmitButton>
     </ActionForm>
   );
 }

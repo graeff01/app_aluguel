@@ -338,26 +338,47 @@ const SEVERITY: VacationStatus[] = [
   "done",
 ];
 
-/**
- * Visão da área de férias, com saldo e prazos: as consultoras ativas (a equipe da gestora) e quem já tem período
- * cadastrado. Com `all`, também as outras pessoas ativas (pré-atendimento, captação, marketing...) para cadastrar.
- */
+/** Quem está na lista de férias: consultoras ativas por padrão; a gestão inclui ou tira qualquer pessoa. */
+export const VACATION_LIST_WHERE = {
+  active: true,
+  OR: [{ vacationList: true }, { vacationList: null, role: "CONSULTANT" as const }],
+};
+
+/** Pessoas ativas fora da lista (para "Adicionar pessoa"). */
+export async function vacationCandidates(actor: AuthzActor) {
+  assert(canManageVacations(actor));
+  // filtro em JS: NOT(...) com vacationList nulo vira NULL no SQL e excluiria todo mundo
+  const users = await db.user.findMany({
+    where: { active: true, role: { not: "ADMIN" } },
+    select: { id: true, name: true, role: true, vacationList: true },
+    orderBy: { name: "asc" },
+  });
+  return users
+    .filter((u) => !(u.vacationList === true || (u.vacationList === null && u.role === "CONSULTANT")))
+    .map(({ id, name, role }) => ({ id, name, role }));
+}
+
+/** Gestão inclui ou tira uma pessoa da lista de férias (os períodos cadastrados ficam guardados). */
+export async function setVacationListed(actor: AuthzActor, userId: string, listed: boolean) {
+  assert(canManageVacations(actor));
+  const u = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
+  if (!u) throw notFound();
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: u.id }, data: { vacationList: listed } });
+    await audit(tx, { actorId: actor.id, action: listed ? "vacation.listed" : "vacation.unlisted", entityType: "User", entityId: u.id });
+  });
+  return u.name.split(" ")[0];
+}
+
+/** Visão da área de férias, com saldo e prazos, de quem está na lista. */
 export async function vacationOverview(
   actor: AuthzActor,
   now = new Date(),
-  opts: { all?: boolean } = {},
 ): Promise<VacationPerson[]> {
   assert(canManageVacations(actor));
   const today = dayKey(now);
   const users = await db.user.findMany({
-    where: {
-      OR: [
-        opts.all
-          ? { active: true, role: { not: "ADMIN" } }
-          : { active: true, role: "CONSULTANT" },
-        { vacationPeriods: { some: {} } },
-      ],
-    },
+    where: VACATION_LIST_WHERE,
     select: {
       id: true,
       name: true,
@@ -439,7 +460,7 @@ export async function vacationAlertsCount(now = new Date()) {
     where: {
       deadlineOn: { lte: dateOnlyFromKey(limit) },
       endsOn: { lt: dateOnlyFromKey(today) },
-      user: { active: true },
+      user: VACATION_LIST_WHERE,
     },
     select: { days: true, leaves: { select: { days: true } } },
   });
@@ -457,7 +478,7 @@ export async function sendVacationReminders(now = new Date()) {
     where: {
       deadlineOn: { lte: dateOnlyFromKey(addDays(today, REMIND_AT[0])) },
       endsOn: { lt: dateOnlyFromKey(today) },
-      user: { active: true },
+      user: VACATION_LIST_WHERE,
     },
     select: {
       id: true,

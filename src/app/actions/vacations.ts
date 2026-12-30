@@ -6,6 +6,7 @@ import {
   addVacationPeriod,
   deleteVacationLeave,
   deleteVacationPeriod,
+  setVacationListed,
   updateVacationPeriod,
 } from "@/server/vacations";
 
@@ -88,4 +89,12 @@ export async function deleteVacationLeaveAction(
       return "Férias removidas.";
     }),
   );
+}
+
+export async function setVacationListedAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return done(await runAction(async (a) => {
+    const listed = str(fd, "listed") === "1";
+    const name = await setVacationListed(a, str(fd, "userId"), listed);
+    return listed ? `${name} entrou na lista.` : `${name} saiu da lista.`;
+  }));
 }

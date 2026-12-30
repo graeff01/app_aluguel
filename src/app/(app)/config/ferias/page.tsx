@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/require";
 import { dayKey } from "@/lib/time";
@@ -7,6 +6,7 @@ import { Badge, Empty, PageHeader, cx, type Tone } from "@/components/ui";
 import { InlineAction } from "@/components/inline-action";
 import {
   canManageVacations,
+  vacationCandidates,
   vacationOverview,
   VACATION_STATUS_LABEL,
   VACATION_WARN_DAYS,
@@ -16,8 +16,9 @@ import {
 import {
   deleteVacationLeaveAction,
   deleteVacationPeriodAction,
+  setVacationListedAction,
 } from "@/app/actions/vacations";
-import { LeaveForm, PeriodEditForm, PeriodForm } from "./forms";
+import { AddPersonForm, LeaveForm, PeriodEditForm, PeriodForm } from "./forms";
 
 export const metadata = { title: "Férias" };
 
@@ -49,13 +50,13 @@ function deadlineText(p: {
   return `tirar até ${br(p.deadlineOn)}${p.status === "due_soon" ? ` · faltam ${plural(p.daysToDeadline, "dia")}` : ""}`;
 }
 
-export default async function VacationsPage({ searchParams }: { searchParams: Promise<{ todos?: string }> }) {
-  const all = (await searchParams).todos === "1";
+export default async function VacationsPage() {
   const actor = await requireActor();
   if (!canManageVacations(actor)) notFound();
   const now = new Date();
   const today = dayKey(now);
-  const people = (await vacationOverview(actor, now, { all })).sort(
+  const candidates = await vacationCandidates(actor);
+  const people = (await vacationOverview(actor, now)).sort(
     (a, b) =>
       ORDER.indexOf(a.worst) - ORDER.indexOf(b.worst) ||
       a.name.localeCompare(b.name),
@@ -136,14 +137,12 @@ export default async function VacationsPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <p className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-3">
-        <span>{all ? "Mostrando toda a equipe." : "Mostrando as consultoras (e quem já tem férias cadastradas)."}</span>
-        <Link href={all ? "/config/ferias" : "/config/ferias?todos=1"} className="press font-semibold text-ink-2 underline underline-offset-2 hover:text-ink">
-          {all ? "Mostrar só as consultoras" : "Incluir outras pessoas (pré-atendimento, captação…)"}
-        </Link>
-      </p>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <p className="text-[13px] text-ink-3">Entram as consultoras. Adicione ou tire quem quiser: os períodos cadastrados ficam guardados.</p>
+        {candidates.length > 0 && <AddPersonForm people={candidates.map((c) => ({ id: c.id, label: `${c.name} · ${ROLE_LABEL[c.role] ?? c.role}` }))} />}
+      </div>
       {people.length === 0 ? (
-        <Empty title="Ninguém na equipe ainda" />
+        <Empty title="Ninguém na lista">Use “Adicionar pessoa” para incluir alguém.</Empty>
       ) : (
         <ul className="space-y-3">
           {people.map((p) => (
@@ -323,6 +322,14 @@ function Person({ p, today }: { p: VacationPerson; today: string }) {
               meses) e o prazo (12 meses depois) são calculados sozinhos.
             </p>
           )}
+          <div className="mt-4 border-t border-line pt-3">
+            <InlineAction
+              action={setVacationListedAction}
+              fields={{ userId: p.id, listed: "0" }}
+              label="Tirar da lista"
+              confirm={`Tirar ${p.name.split(" ")[0]} da lista de férias? ${p.periods.length ? "Os períodos cadastrados ficam guardados e voltam se ela for adicionada de novo." : ""}`}
+            />
+          </div>
         </div>
       </details>
     </li>

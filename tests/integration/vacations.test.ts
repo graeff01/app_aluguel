@@ -1,7 +1,7 @@
 // Área de férias: períodos, saldo, prazo, avisos à gestão e ausência automática.
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { addVacationLeave, addVacationPeriod, applyVacationAway, defaultPeriod, sendVacationReminders, vacationAlertsCount, vacationOverview } from "@/server/vacations";
+import { addVacationLeave, addVacationPeriod, applyVacationAway, defaultPeriod, sendVacationReminders, setVacationListed, vacationAlertsCount, vacationCandidates, vacationOverview } from "@/server/vacations";
 import { makeUsers, resetDb } from "../helpers/db";
 
 let u: Awaited<ReturnType<typeof makeUsers>>;
@@ -16,10 +16,15 @@ describe("férias", () => {
     expect(defaultPeriod("2025-02-03")).toEqual({ endsOn: "2026-02-02", deadlineOn: "2027-02-02" });
   });
 
-  it("lista: só consultoras por padrão; com 'todos', o resto da equipe", async () => {
-    const roles = async (all?: boolean) => new Set((await vacationOverview(u.manager, new Date(), { all })).map((p) => p.role));
-    expect([...(await roles())]).toEqual(["CONSULTANT"]);
-    expect((await roles(true)).has("MANAGER")).toBe(true);
+  it("lista: consultoras por padrão; a gestão adiciona e tira qualquer pessoa", async () => {
+    const names = async () => (await vacationOverview(u.manager)).map((p) => p.id);
+    expect(new Set((await vacationOverview(u.manager)).map((p) => p.role))).toEqual(new Set(["CONSULTANT"]));
+    expect((await vacationCandidates(u.manager)).some((c) => c.id === u.manager.id)).toBe(true);
+    await setVacationListed(u.manager, u.manager.id, true);
+    expect(await names()).toContain(u.manager.id);
+    await setVacationListed(u.manager, u.a.id, false);
+    expect(await names()).not.toContain(u.a.id);
+    await expect(setVacationListed(u.a, u.a.id, true)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("saldo, sobreposição, status, avisos e ausência", async () => {
