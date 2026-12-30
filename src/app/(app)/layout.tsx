@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { vacationAlertsCount } from "@/server/vacations";
 import { countDueRadar } from "@/server/radar";
 import { countCaptureOpen } from "@/server/demand";
 import { requireActor } from "@/lib/require";
@@ -47,13 +48,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const marketing = actor.role === "MARKETING";
   const capture = actor.role === "CAPTURE";
   // leituras do menu em paralelo (aparecem em todas as telas)
-  const [settings, preOpen, propNew, toPost, agents, radarDue] = await Promise.all([
+  const [settings, preOpen, propNew, toPost, agents, radarDue, vacationDue] = await Promise.all([
     getSettings(),
     countOpenFor(actor),
     marketing ? Promise.resolve(0) : countNewProposalsFor(actor),
     marketing || global ? db.leasePost.count({ where: { postedAt: null } }) : Promise.resolve(0),
     global ? db.reason.count({ where: { kind: "LEASE_AGENT", active: true } }) : Promise.resolve(1),
     countDueRadar(actor, now),
+    global ? vacationAlertsCount(now) : Promise.resolve(0),
   ]);
   const [captureOpen, alerts, latestAlert] = await Promise.all([capture ? countCaptureOpen(actor) : Promise.resolve(0), countUnreadAlerts(actor), latestUnreadAlert(actor)]);
   const alertBanner = <AlertBanner count={alerts} latest={latestAlert} />;
@@ -112,6 +114,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           title: "Equipe",
           items: [
             { href: "/config/usuarios", label: "Usuários", icon: "users" },
+            { href: "/config/ferias", label: "Férias", icon: "today", badge: vacationDue },
             { href: "/pre-analises/painel", label: "Pré-atendimento", icon: "audit" },
             { href: "/marketing", label: "Marketing", icon: "home", badge: toPost },
             { href: "/config/motivos", label: "Listas e motivos", icon: "list" },

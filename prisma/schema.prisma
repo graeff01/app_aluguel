@@ -25,15 +25,15 @@ enum Role {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
+  id                 String           @id @default(cuid())
+  name               String
   /// e-mail de login (minúsculo)
-  email         String    @unique
-  passwordHash  String?
+  email              String           @unique
+  passwordHash       String?
   /// senha provisória definida pela gestão: troca obrigatória no próximo login
-  mustChangePassword Boolean @default(false)
+  mustChangePassword Boolean          @default(false)
   /// gestão: preferir a tela única (Minhas visitas) no celular
-  simpleMobile       Boolean @default(false)
+  simpleMobile       Boolean          @default(false)
   /// ciência do aviso de privacidade (LGPD)
   privacyAcceptedAt  DateTime?
   /// primeiro acesso guiado concluído (ou pulado)
@@ -41,56 +41,57 @@ model User {
   /// "O que mudou": última novidade que a pessoa já viu (id da entrada em src/lib/changelog.ts)
   seenChangelog      String?
   /// conta Google vinculada no "Entrar com Google" (identificador estável do Google)
-  googleSub          String?   @unique
+  googleSub          String?          @unique
   /// consultora ausente (folga/férias) até esta data, inclusive: o rodízio da pré-análise pula
-  awayUntil          DateTime? @db.Date
+  awayUntil          DateTime?        @db.Date
   /// motivo da ausência: Folga, Férias, Atestado (aparece para o pré-atendimento)
   awayReason         String?
   /// último dia na equipe (inclusive): até lá segue normal; no dia seguinte sai do rodízio e a conta é desativada (histórico preservado)
-  leavesOn           DateTime? @db.Date
+  leavesOn           DateTime?        @db.Date
+  vacationPeriods    VacationPeriod[]
   /// pós-contrato ligado (contato de boas-vindas e pedido de indicação) desde esta data; null = desligado
   aftercareSince     DateTime?
-  role          Role
-  active        Boolean   @default(true)
-  deactivatedAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  role               Role
+  active             Boolean          @default(true)
+  deactivatedAt      DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
 
-  aliases          UserEmailAlias[]
-  sessions         Session[]
-  resetTokens      PasswordResetToken[]
-  visits           Visit[]                @relation("VisitConsultant")
-  realizedVisits   Visit[]                @relation("VisitRealizedBy")
-  concludedVisits  Visit[]                @relation("VisitConcludedBy")
-  scheduledVisits  Visit[]                @relation("VisitScheduledBy")
-  outcomeHistory   VisitOutcomeHistory[]
-  opportunities    Opportunity[]          @relation("OppResponsible")
-  closedOpps       Opportunity[]          @relation("OppClosedResponsible")
-  oppEvents        OpportunityEvent[]
-  auditLogs        AuditLog[]
-  pushSubscriptions PushSubscription[]
-  alerts           Alert[]
-  reminderLogs     ReminderLog[]
-  syncRuns         SyncRun[]
-  googleConnection GoogleConnection[]
-  preAnalysesCreated  PreAnalysis[] @relation("PreAnalysisCreatedBy")
-  docRequestsCreated  DocRequest[]  @relation("DocRequestCreatedBy")
-  clientSearches      ClientSearch[] @relation("ClientSearchConsultant")
-  clientSearchesClosed ClientSearch[] @relation("ClientSearchClosedBy")
-  docRequestsAssigned DocRequest[]  @relation("DocRequestConsultant")
-  preAnalysesAssigned PreAnalysis[] @relation("PreAnalysisConsultant")
-  preAnalysesResolved PreAnalysis[] @relation("PreAnalysisResolvedBy")
-  leasePostsCreated   LeasePost[]   @relation("LeasePostCreatedBy")
-  leasePostsPosted    LeasePost[]   @relation("LeasePostPostedBy")
-  preAnalysisFiles    PreAnalysisFile[]
-  proposalsCreated    Proposal[]    @relation("ProposalCreatedBy")
-  proposalsAssigned   Proposal[]    @relation("ProposalConsultant")
-  proposalsUpdated    Proposal[]    @relation("ProposalStatusBy")
-  radarCreated        ClientRadar[] @relation("RadarCreatedBy")
-  radarCaptureOwned   ClientRadar[] @relation("RadarCaptureOwner")
-  captureIndications  CaptureIndication[]
-  radarClosed         ClientRadar[] @relation("RadarClosedBy")
-  radarEvents         RadarEvent[]
+  aliases              UserEmailAlias[]
+  sessions             Session[]
+  resetTokens          PasswordResetToken[]
+  visits               Visit[]               @relation("VisitConsultant")
+  realizedVisits       Visit[]               @relation("VisitRealizedBy")
+  concludedVisits      Visit[]               @relation("VisitConcludedBy")
+  scheduledVisits      Visit[]               @relation("VisitScheduledBy")
+  outcomeHistory       VisitOutcomeHistory[]
+  opportunities        Opportunity[]         @relation("OppResponsible")
+  closedOpps           Opportunity[]         @relation("OppClosedResponsible")
+  oppEvents            OpportunityEvent[]
+  auditLogs            AuditLog[]
+  pushSubscriptions    PushSubscription[]
+  alerts               Alert[]
+  reminderLogs         ReminderLog[]
+  syncRuns             SyncRun[]
+  googleConnection     GoogleConnection[]
+  preAnalysesCreated   PreAnalysis[]         @relation("PreAnalysisCreatedBy")
+  docRequestsCreated   DocRequest[]          @relation("DocRequestCreatedBy")
+  clientSearches       ClientSearch[]        @relation("ClientSearchConsultant")
+  clientSearchesClosed ClientSearch[]        @relation("ClientSearchClosedBy")
+  docRequestsAssigned  DocRequest[]          @relation("DocRequestConsultant")
+  preAnalysesAssigned  PreAnalysis[]         @relation("PreAnalysisConsultant")
+  preAnalysesResolved  PreAnalysis[]         @relation("PreAnalysisResolvedBy")
+  leasePostsCreated    LeasePost[]           @relation("LeasePostCreatedBy")
+  leasePostsPosted     LeasePost[]           @relation("LeasePostPostedBy")
+  preAnalysisFiles     PreAnalysisFile[]
+  proposalsCreated     Proposal[]            @relation("ProposalCreatedBy")
+  proposalsAssigned    Proposal[]            @relation("ProposalConsultant")
+  proposalsUpdated     Proposal[]            @relation("ProposalStatusBy")
+  radarCreated         ClientRadar[]         @relation("RadarCreatedBy")
+  radarCaptureOwned    ClientRadar[]         @relation("RadarCaptureOwner")
+  captureIndications   CaptureIndication[]
+  radarClosed          ClientRadar[]         @relation("RadarClosedBy")
+  radarEvents          RadarEvent[]
 }
 
 /// E-mails usados para reconhecer a consultora entre os convidados do evento.
@@ -141,64 +142,64 @@ model RateLimit {
 // ───────────────────────────── Configuração ─────────────────────────────
 
 model AppSettings {
-  id                       Int      @id @default(1)
-  productName              String   @default("Visitas Locação")
+  id                       Int       @id @default(1)
+  productName              String    @default("Visitas Locação")
   /// app do Google em "modo teste": a conexão expira 7 dias depois de conectar (avisa o admin 1 dia antes)
-  googleTestingMode        Boolean  @default(true)
-  primaryColor             String   @default("#dc7519")
-  timezone                 String   @default("America/Sao_Paulo")
-  syncIntervalMinutes      Int      @default(5)
-  syncPastDays             Int      @default(30)
-  syncFutureDays           Int      @default(90)
-  manualSyncMinSeconds     Int      @default(60)
+  googleTestingMode        Boolean   @default(true)
+  primaryColor             String    @default("#dc7519")
+  timezone                 String    @default("America/Sao_Paulo")
+  syncIntervalMinutes      Int       @default(5)
+  syncPastDays             Int       @default(30)
+  syncFutureDays           Int       @default(90)
+  manualSyncMinSeconds     Int       @default(60)
   /// Visitas anteriores a esta data (dia operacional) não geram cobrança de resultado.
-  resultsStartDate         DateTime @db.Date
+  resultsStartDate         DateTime  @db.Date
   /// Regras de permissão configuráveis (ver src/lib/authz.ts)
-  consultantCanUpdateOpp   Boolean  @default(true)
-  consultantCanCreateVisit Boolean  @default(true)
-  consultantCanCorrectData Boolean  @default(true)
-  noteMaxLength            Int      @default(2000)
+  consultantCanUpdateOpp   Boolean   @default(true)
+  consultantCanCreateVisit Boolean   @default(true)
+  consultantCanCorrectData Boolean   @default(true)
+  noteMaxLength            Int       @default(2000)
   /// lembretes de pendências (notificação no celular)
-  remindersEnabled         Boolean  @default(true)
+  remindersEnabled         Boolean   @default(true)
   /// hora local (America/Sao_Paulo) do envio diário
-  reminderHour             Int      @default(9)
+  reminderHour             Int       @default(9)
   /// lembrete antes da visita (minutos de antecedência; 0 = desligado)
-  upcomingReminderMinutes  Int      @default(60)
+  upcomingReminderMinutes  Int       @default(60)
   /// "Como foi a visita?" logo após o término (com atalhos de resultado)
-  resultPromptEnabled      Boolean  @default(true)
+  resultPromptEnabled      Boolean   @default(true)
   /// novo lembrete à consultora N horas após o término sem resultado (0 = desligado)
-  resultReminderHours      Int      @default(2)
+  resultReminderHours      Int       @default(2)
   /// alerta à gestão quando a visita passa N horas sem resultado (0 = desligado)
-  managerAlertHours        Int      @default(24)
+  managerAlertHours        Int       @default(24)
   /// evento movido na agenda para este horário ou depois (Brasília) = visita cancelada (0 = desligado)
-  cancelAfterHour          Int      @default(21)
+  cancelAfterHour          Int       @default(21)
   /// LGPD: dias após o resultado para apagar CPF, nascimento, e-mail, telefone e salário da pré-análise
-  preAnalysisRetentionDays Int      @default(90)
+  preAnalysisRetentionDays Int       @default(90)
   /// "Documentos pelo link do cliente" ligado (desligado: some dos menus e os links enviados param de abrir)
-  docLinksEnabled          Boolean  @default(false)
+  docLinksEnabled          Boolean   @default(false)
   /// cor (paleta do Google, "1"–"11") dos eventos agendados pelas consultoras na agenda central; "" = desligado
-  consultantEventColor     String   @default("")
+  consultantEventColor     String    @default("")
   /// e-mails colocados em cópia nos eventos que as consultoras criam pelo app (reagendar/nova visita), separados por vírgula
-  calendarCcEmails         String   @default("")
+  calendarCcEmails         String    @default("")
   /// mensagem de confirmação de presença (WhatsApp aberto pela consultora). {cliente} {consultora} {dia} {hora} {codigo} {bairro}
   /// mensagens prontas para depois da visita (WhatsApp aberto pela consultora). Mesmos campos da confirmação.
-  msgAfterPositive         String   @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Que bom que você gostou do imóvel {codigo}! Para seguirmos com a locação, me envie por aqui: documento com foto (RG ou CNH), comprovante de renda dos últimos 3 meses e comprovante de residência. Qualquer dúvida, estou à disposição.")
-  msgAfterUndecided        String   @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Ficou alguma dúvida sobre o imóvel {codigo}? Posso te ajudar a decidir ou te mostrar outras opções parecidas.")
-  msgAfterNegative         String   @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Obrigada pela visita ao imóvel {codigo}. Tenho outras opções no perfil que você procura. Posso te enviar algumas?")
-  msgAfterNoShow           String   @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Senti sua falta na visita ao imóvel {codigo}. Quer remarcar? Me diga o melhor dia e horário para você.")
-  confirmMessage           String   @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Confirmando sua visita {dia} às {hora} no imóvel {codigo}{bairro}. Posso contar com você?")
+  msgAfterPositive         String    @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Que bom que você gostou do imóvel {codigo}! Para seguirmos com a locação, me envie por aqui: documento com foto (RG ou CNH), comprovante de renda dos últimos 3 meses e comprovante de residência. Qualquer dúvida, estou à disposição.")
+  msgAfterUndecided        String    @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Ficou alguma dúvida sobre o imóvel {codigo}? Posso te ajudar a decidir ou te mostrar outras opções parecidas.")
+  msgAfterNegative         String    @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Obrigada pela visita ao imóvel {codigo}. Tenho outras opções no perfil que você procura. Posso te enviar algumas?")
+  msgAfterNoShow           String    @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Senti sua falta na visita ao imóvel {codigo}. Quer remarcar? Me diga o melhor dia e horário para você.")
+  confirmMessage           String    @default("Olá, {cliente}! Aqui é {consultora}, da Auxiliadora Predial. Confirmando sua visita {dia} às {hora} no imóvel {codigo}{bairro}. Posso contar com você?")
   /// LGPD: anonimizar clientes sem atividade há N meses (0 = desligado)
-  retentionMonths          Int      @default(24)
+  retentionMonths          Int       @default(24)
   /// LGPD: contato para pedidos de titulares (exibido no aviso de privacidade)
-  privacyContact           String   @default("")
+  privacyContact           String    @default("")
   retentionLastRunAt       DateTime?
   /// link do imóvel no site; {codigo} é substituído pelo código
-  propertyUrlTemplate      String   @default("https://www.auxiliadorapredial.com.br/imovel/aluguel/{codigo}?tag=8086")
+  propertyUrlTemplate      String    @default("https://www.auxiliadorapredial.com.br/imovel/aluguel/{codigo}?tag=8086")
   /// meta de cobertura de registro (%) exibida no painel
-  coverageGoal             Int      @default(90)
+  coverageGoal             Int       @default(90)
   /// oportunidade aberta sem movimento há N dias é destacada como parada
-  staleOpportunityDays     Int      @default(7)
-  updatedAt                DateTime @updatedAt
+  staleOpportunityDays     Int       @default(7)
+  updatedAt                DateTime  @updatedAt
 }
 
 enum PatternKind {
@@ -246,11 +247,11 @@ model Reason {
   /// "outro" exige observação descritiva (a observação já é sempre obrigatória)
   createdAt DateTime   @default(now())
 
-  visits        Visit[]       @relation("VisitNegativeReason")
-  canceledVisits Visit[]      @relation("VisitCancelReason")
-  opportunities Opportunity[]
-  preAnalyses   PreAnalysis[] @relation("PreAnalysisGuarantee")
-  leasePosts    LeasePost[]   @relation("LeasePostAgent")
+  visits         Visit[]       @relation("VisitNegativeReason")
+  canceledVisits Visit[]       @relation("VisitCancelReason")
+  opportunities  Opportunity[]
+  preAnalyses    PreAnalysis[] @relation("PreAnalysisGuarantee")
+  leasePosts     LeasePost[]   @relation("LeasePostAgent")
 
   @@unique([kind, label])
 }
@@ -442,42 +443,42 @@ model ClientPhone {
 }
 
 model Property {
-  id        String   @id @default(cuid())
+  id               String    @id @default(cuid())
   /// texto para preservar zeros à esquerda
-  code      String   @unique
-  createdAt DateTime @default(now())
+  code             String    @unique
+  createdAt        DateTime  @default(now())
   /// pré-visualização lida da página pública do imóvel (og:image / og:title)
-  photoUrl      String?
-  title         String?
-  pageStatus    String?
-  pageCheckedAt DateTime?
+  photoUrl         String?
+  title            String?
+  pageStatus       String?
+  pageCheckedAt    DateTime?
   /// dados públicos do anúncio (JSON-LD da página): tipo, bairro, cidade, valores em R$, área em m²
-  category      String?
-  neighborhood  String?
-  city          String?
-  rent          Int?
-  totalPrice    Int?
-  condoFee      Int?
-  iptu          Int?
+  category         String?
+  neighborhood     String?
+  city             String?
+  rent             Int?
+  totalPrice       Int?
+  condoFee         Int?
+  iptu             Int?
   /// até 8 fotos do anúncio (galeria da ficha da visita)
-  photos        String[] @default([])
+  photos           String[]  @default([])
   /// todas as fotos do anúncio (até 40), mantidas quando o anúncio sai do site (cópia do marketing na locação)
-  gallery       String[] @default([])
-  area          Int?
-  bedrooms      Int?
+  gallery          String[]  @default([])
+  area             Int?
+  bedrooms         Int?
   /// endereço para a rota do dia (não é dado pessoal: é o endereço do imóvel)
-  address       String?
+  address          String?
   /// AGENDA = campo "local" do evento; MANUAL = digitado no app (a agenda não sobrescreve)
-  addressSource String?
+  addressSource    String?
   addressUpdatedAt DateTime?
   /// coordenadas para o mapa (geocodificação do endereço ou do bairro; cache)
-  lat           Float?
-  lng           Float?
+  lat              Float?
+  lng              Float?
   /// texto que gerou as coordenadas (mudou o endereço → geocodifica de novo)
-  geoQuery      String?
+  geoQuery         String?
   /// ADDRESS = endereço; AREA = só bairro; NONE = não encontrado
-  geoPrecision  String?
-  geocodedAt    DateTime?
+  geoPrecision     String?
+  geocodedAt       DateTime?
 
   visits        Visit[]
   opportunities Opportunity[]
@@ -565,64 +566,64 @@ model Visit {
   opportunityId    String?
   opportunity      Opportunity?     @relation(fields: [opportunityId], references: [id])
 
-  status           VisitStatus      @default(SCHEDULED)
-  evaluation       Evaluation?
-  negativeReasonId String?
-  negativeReason   Reason?          @relation("VisitNegativeReason", fields: [negativeReasonId], references: [id])
+  status            VisitStatus  @default(SCHEDULED)
+  evaluation        Evaluation?
+  negativeReasonId  String?
+  negativeReason    Reason?      @relation("VisitNegativeReason", fields: [negativeReasonId], references: [id])
   /// anúncio do imóvel saiu do site (404) antes da visita: quando o app avisou
-  listingGoneAt    DateTime?
+  listingGoneAt     DateTime?
   /// motivo do cancelamento (pré-atendimento)
-  cancelReasonId   String?
-  cancelReason     Reason?          @relation("VisitCancelReason", fields: [cancelReasonId], references: [id])
+  cancelReasonId    String?
+  cancelReason      Reason?      @relation("VisitCancelReason", fields: [cancelReasonId], references: [id])
   /// imóvel indisponível trocado por outro no mesmo horário (código do novo): não conta como cancelamento do cliente
-  swappedTo        String?
-  note             String?
-  concludedAt      DateTime?
-  concludedById    String?
-  concludedBy      User?            @relation("VisitConcludedBy", fields: [concludedById], references: [id])
+  swappedTo         String?
+  note              String?
+  concludedAt       DateTime?
+  concludedById     String?
+  concludedBy       User?        @relation("VisitConcludedBy", fields: [concludedById], references: [id])
   /// consultora responsável no momento da realização (atribuição de métricas)
-  realizedById     String?
-  realizedBy       User?            @relation("VisitRealizedBy", fields: [realizedById], references: [id])
+  realizedById      String?
+  realizedBy        User?        @relation("VisitRealizedBy", fields: [realizedById], references: [id])
   /// cancelamento automático por cancelamento no Google (antes de conclusão)
-  autoCanceled     Boolean          @default(false)
+  autoCanceled      Boolean      @default(false)
   /// excluída dos indicadores pela gestora/admin (ex.: não era visita)
-  excluded         Boolean          @default(false)
-  syncConflict     SyncConflict     @default(NONE)
-  conflictDetail   Json?
+  excluded          Boolean      @default(false)
+  syncConflict      SyncConflict @default(NONE)
+  conflictDetail    Json?
   /// controle de concorrência otimista
-  version          Int              @default(1)
+  version           Int          @default(1)
   /// última chave de idempotência aceita na conclusão
-  lastRequestId    String?
+  lastRequestId     String?
   /// chave de idempotência do cadastro manual
-  createRequestId  String?          @unique
+  createRequestId   String?      @unique
   /// visita que esta substitui (reagendamento pela consultora)
   rescheduledFromId String?
-  rescheduledFrom   Visit?          @relation("VisitRescheduled", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
-  rescheduledTo     Visit[]         @relation("VisitRescheduled")
+  rescheduledFrom   Visit?       @relation("VisitRescheduled", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo     Visit[]      @relation("VisitRescheduled")
   /// evento com vários imóveis ("cod 339541;835840"): visita do 2º imóvel em diante, acompanha a visita do 1º
   companionOfId     String?
-  companionOf       Visit?          @relation("VisitCompanions", fields: [companionOfId], references: [id], onDelete: SetNull)
-  companions        Visit[]         @relation("VisitCompanions")
+  companionOf       Visit?       @relation("VisitCompanions", fields: [companionOfId], references: [id], onDelete: SetNull)
+  companions        Visit[]      @relation("VisitCompanions")
   /// evento criado pelo próprio app na agenda Google (sem precisar do botão "Colocar na agenda")
   googleCreatedAt   DateTime?
   /// o que ficou para mandar à agenda Google (conexão fora): "create", "title", "time", "consultant", "cancel"; o app reenvia ao reconectar
-  googlePending   String[]  @default([])
-  googlePendingAt DateTime?
+  googlePending     String[]     @default([])
+  googlePendingAt   DateTime?
   /// código "VL-XXXXXX" levado no evento do Google criado pela consultora: liga o evento a esta visita sem duplicar
-  linkCode          String?         @unique
+  linkCode          String?      @unique
   /// pré-análise que originou esta visita (funil pré-análise → visita → locação)
   preAnalysisId     String?
-  preAnalysis       PreAnalysis?    @relation(fields: [preAnalysisId], references: [id], onDelete: SetNull)
+  preAnalysis       PreAnalysis? @relation(fields: [preAnalysisId], references: [id], onDelete: SetNull)
   /// confirmação de presença com o cliente (WhatsApp aberto pela consultora): CONFIRMED | NO_REPLY
   confirmStatus     String?
   confirmedAt       DateTime?
   /// "ainda decidindo": dia de ligar de volta; concluído quando a consultora marca feito
-  followUpOn        DateTime?       @db.Date
+  followUpOn        DateTime?    @db.Date
   followUpDoneAt    DateTime?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
 
-  history VisitOutcomeHistory[]
+  history     VisitOutcomeHistory[]
   docRequests DocRequest[]
 
   @@index([consultantId, scheduledStart])
@@ -640,16 +641,16 @@ model Visit {
 
 /// Histórico de conclusões/alterações de resultado (observações anteriores).
 model VisitOutcomeHistory {
-  id               String       @id @default(cuid())
+  id               String      @id @default(cuid())
   visitId          String
-  visit            Visit        @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visit            Visit       @relation(fields: [visitId], references: [id], onDelete: Cascade)
   status           VisitStatus
   evaluation       Evaluation?
   negativeReasonId String?
   note             String?
   authorId         String?
-  author           User?        @relation(fields: [authorId], references: [id])
-  createdAt        DateTime     @default(now())
+  author           User?       @relation(fields: [authorId], references: [id])
+  createdAt        DateTime    @default(now())
 
   @@index([visitId, createdAt])
 }
@@ -692,74 +693,74 @@ enum DealType {
 }
 
 model Opportunity {
-  id                   String            @id @default(cuid())
+  id                  String            @id @default(cuid())
   /// situação no fluxo (null = em acompanhamento, cliente ainda decidindo); "Caiu" = status LOST com lostStage
-  stage                DealStage?
-  stageChangedAt       DateTime          @default(now())
-  lostStage            DealStage?
+  stage               DealStage?
+  stageChangedAt      DateTime          @default(now())
+  lostStage           DealStage?
   // 1. Em negociação
-  proposedRentCents    Int?
-  intendedGuarantee    String?
+  proposedRentCents   Int?
+  intendedGuarantee   String?
   // 2. Aguardando o proprietário
-  proposalSentAt       DateTime?         @db.Date
-  ownerAcceptedAt      DateTime?         @db.Date
-  agreedRentCents      Int?
+  proposalSentAt      DateTime?         @db.Date
+  ownerAcceptedAt     DateTime?         @db.Date
+  agreedRentCents     Int?
   // 3. KYC enviado
-  kycSentAt            DateTime?         @db.Date
-  kycDueAt             DateTime?         @db.Date
+  kycSentAt           DateTime?         @db.Date
+  kycDueAt            DateTime?         @db.Date
   // 4. Análise e garantia
-  guarantee            String?
-  analysisDecidedAt    DateTime?         @db.Date
+  guarantee           String?
+  analysisDecidedAt   DateTime?         @db.Date
   // 5. Documentação
-  docsMissing          String[]          @default([])
-  docsRequestedAt      DateTime?         @db.Date
+  docsMissing         String[]          @default([])
+  docsRequestedAt     DateTime?         @db.Date
   // 6. Formalização
-  contractReleasedAt   DateTime?         @db.Date
-  contractSentAt       DateTime?         @db.Date
-  inspectionNeeded     Boolean?
+  contractReleasedAt  DateTime?         @db.Date
+  contractSentAt      DateTime?         @db.Date
+  inspectionNeeded    Boolean?
   // 7. Assinatura (entra no VGL)
-  signedAt             DateTime?         @db.Date
-  dealType             DealType?
-  contractValueCents   Int?
+  signedAt            DateTime?         @db.Date
+  dealType            DealType?
+  contractValueCents  Int?
   // 8. Posse
-  possessionAt         DateTime?         @db.Date
-  keysHolderChecked    Boolean           @default(false)
+  possessionAt        DateTime?         @db.Date
+  keysHolderChecked   Boolean           @default(false)
   // pós-contrato (consultora com a opção ligada): contato de boas-vindas e pedido de indicação, 5 dias cada
-  aftercareWelcomeAt   DateTime?
-  aftercareReferralAt  DateTime?
-  clientId             String
-  client               Client            @relation(fields: [clientId], references: [id])
-  propertyId           String
-  property             Property          @relation(fields: [propertyId], references: [id])
-  cycle                Int               @default(1)
-  status               OpportunityStatus @default(FOLLOW_UP)
-  responsibleId        String?
-  responsible          User?             @relation("OppResponsible", fields: [responsibleId], references: [id])
+  aftercareWelcomeAt  DateTime?
+  aftercareReferralAt DateTime?
+  clientId            String
+  client              Client            @relation(fields: [clientId], references: [id])
+  propertyId          String
+  property            Property          @relation(fields: [propertyId], references: [id])
+  cycle               Int               @default(1)
+  status              OpportunityStatus @default(FOLLOW_UP)
+  responsibleId       String?
+  responsible         User?             @relation("OppResponsible", fields: [responsibleId], references: [id])
   /// data da primeira visita realizada (coorte)
-  firstDoneVisitAt     DateTime
-  closedAt             DateTime?         @db.Date
-  closedResponsibleId  String?
-  closedResponsible    User?             @relation("OppClosedResponsible", fields: [closedResponsibleId], references: [id])
-  lostAt               DateTime?
-  lostOrigin           LostOrigin?
-  lostReasonId         String?
-  lostReason           Reason?           @relation(fields: [lostReasonId], references: [id])
-  lostNote             String?
-  version              Int               @default(1)
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
+  firstDoneVisitAt    DateTime
+  closedAt            DateTime?         @db.Date
+  closedResponsibleId String?
+  closedResponsible   User?             @relation("OppClosedResponsible", fields: [closedResponsibleId], references: [id])
+  lostAt              DateTime?
+  lostOrigin          LostOrigin?
+  lostReasonId        String?
+  lostReason          Reason?           @relation(fields: [lostReasonId], references: [id])
+  lostNote            String?
+  version             Int               @default(1)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
-  visits Visit[]
-  events OpportunityEvent[]
+  visits      Visit[]
+  events      OpportunityEvent[]
   docRequests DocRequest[]
-  leasePost LeasePost?
+  leasePost   LeasePost?
+  // índice único parcial (1 ativa por cliente+imóvel) criado na migração SQL
 
   @@unique([clientId, propertyId, cycle])
   @@index([status])
   @@index([responsibleId])
   @@index([firstDoneVisitAt])
   @@index([closedAt])
-  // índice único parcial (1 ativa por cliente+imóvel) criado na migração SQL
 }
 
 model OpportunityEvent {
@@ -798,22 +799,26 @@ model AuditLog {
 
 // ───────────────────────────── Lembretes (Web Push) ─────────────────────────────
 
-/** Inscrição de notificação de um aparelho. Conteúdo das notificações: só contagens, sem dados de clientes. */
+/**
+ * Inscrição de notificação de um aparelho. Conteúdo das notificações: só contagens, sem dados de clientes.
+ */
 model PushSubscription {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  endpoint   String   @unique
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
   p256dh     String
   auth       String
   userAgent  String?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
 
   @@index([userId])
 }
 
-/** Um lembrete por usuário por dia (idempotência entre reinícios e réplicas do worker). */
+/**
+ * Um lembrete por usuário por dia (idempotência entre reinícios e réplicas do worker).
+ */
 model ReminderLog {
   id        String   @id @default(cuid())
   userId    String
@@ -830,18 +835,20 @@ model ReminderLog {
 
 // ───────────────────────────── Monitoramento de erros ─────────────────────────────
 
-/** Erro agrupado por assinatura. Mensagens são limpas de e-mails, telefones e números longos. */
+/**
+ * Erro agrupado por assinatura. Mensagens são limpas de e-mails, telefones e números longos.
+ */
 model ErrorEvent {
-  id          String   @id @default(cuid())
-  fingerprint String   @unique
+  id          String    @id @default(cuid())
+  fingerprint String    @unique
   source      String
   message     String
   path        String?
-  count       Int      @default(1)
+  count       Int       @default(1)
   lastUserId  String?
   notifiedAt  DateTime?
-  firstSeenAt DateTime @default(now())
-  lastSeenAt  DateTime @default(now())
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
 
   @@index([lastSeenAt])
 }
@@ -866,6 +873,7 @@ model BackupRun {
   sizeBytes  Int?
   rows       Int?
   errorCode  String?
+
   @@index([startedAt])
 }
 
@@ -993,26 +1001,26 @@ model Proposal {
 
 /// Locação fechada → aviso ao marketing para postar (diferencial e agenciador obrigatórios no fechamento).
 model LeasePost {
-  id            String      @id @default(cuid())
-  opportunityId String      @unique
-  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-  agentId       String
-  agent         Reason      @relation("LeasePostAgent", fields: [agentId], references: [id])
+  id              String       @id @default(cuid())
+  opportunityId   String       @unique
+  opportunity     Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  agentId         String
+  agent           Reason       @relation("LeasePostAgent", fields: [agentId], references: [id])
   /// diferenciais marcados (rótulos no momento do fechamento)
-  highlights    String[]    @default([])
-  highlightNote String
-  createdById   String
-  createdBy     User        @relation("LeasePostCreatedBy", fields: [createdById], references: [id])
-  createdAt     DateTime    @default(now())
-  postedAt      DateTime?
-  postedById    String?
-  postedBy      User?       @relation("LeasePostPostedBy", fields: [postedById], references: [id])
+  highlights      String[]     @default([])
+  highlightNote   String
+  createdById     String
+  createdBy       User         @relation("LeasePostCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime     @default(now())
+  postedAt        DateTime?
+  postedById      String?
+  postedBy        User?        @relation("LeasePostPostedBy", fields: [postedById], references: [id])
   /// cópia das fotos do anúncio para o marketing (o anúncio sai do site depois de alugado)
   photos          LeasePhoto[]
   /// OK = fotos guardadas; NONE = anúncio sem fotos; ERROR = falhou (o worker tenta de novo)
   photosStatus    String?
   photosCheckedAt DateTime?
-  photoAttempts   Int         @default(0)
+  photoAttempts   Int          @default(0)
 
   @@index([postedAt])
 }
@@ -1206,7 +1214,6 @@ model ClientSearch {
   @@index([status, followUpOn])
 }
 
-
 // ───────────────────────────── Radar de clientes ─────────────────────────────
 
 enum RadarStatus {
@@ -1219,45 +1226,45 @@ enum RadarStatus {
 
 /// Pedido que o pré-atendimento passa à captação quando a base não tem o perfil que o cliente procura.
 model ClientRadar {
-  id              String        @id @default(cuid())
-  requestId       String?       @unique
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id              String              @id @default(cuid())
+  requestId       String?             @unique
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
   createdById     String
-  createdBy       User          @relation("RadarCreatedBy", fields: [createdById], references: [id])
+  createdBy       User                @relation("RadarCreatedBy", fields: [createdById], references: [id])
   clientName      String
   /// telefone cifrado + impressão (HMAC) para ligar ao cadastro do cliente
   phoneEnc        String?
   phoneHash       String?
   clientId        String?
-  client          Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  client          Client?             @relation(fields: [clientId], references: [id], onDelete: SetNull)
   /// o que o cliente procura (texto livre) e o perfil (opcional)
   wants           String
   maxBudgetCents  Int?
-  areas           String[]      @default([])
+  areas           String[]            @default([])
   propertyType    String?
   bedrooms        Int?
   /// quando foi passado à captação (null = ainda não passou)
   sentToCaptureAt DateTime?
-  status          RadarStatus   @default(SEARCHING)
+  status          RadarStatus         @default(SEARCHING)
   /// imóveis que a captação achou
-  foundCodes      String[]      @default([])
+  foundCodes      String[]            @default([])
   /// dia de cobrar a captação / dar retorno ao cliente
-  followUpOn      DateTime      @db.Date
-  lastUpdateAt    DateTime      @default(now())
+  followUpOn      DateTime            @db.Date
+  lastUpdateAt    DateTime            @default(now())
   closedAt        DateTime?
   closedById      String?
-  closedBy        User?         @relation("RadarClosedBy", fields: [closedById], references: [id])
+  closedBy        User?               @relation("RadarClosedBy", fields: [closedById], references: [id])
   closeReason     String?
   closeNote       String?
   /// telefone apagado (retenção LGPD)
   purgedAt        DateTime?
   /// vigia do site: imóveis com o perfil já vistos, os que apareceram na última conferência e quando foi
-  siteSeenCodes   String[]      @default([])
-  siteNewCodes    String[]      @default([])
+  siteSeenCodes   String[]            @default([])
+  siteNewCodes    String[]            @default([])
   siteCheckedAt   DateTime?
   /// opções do site marcadas "fora do perfil" e o que o app aprendeu com elas (LearnedRules)
-  rejectedCodes   String[]      @default([])
+  rejectedCodes   String[]            @default([])
   siteRules       Json?
   /// parecer da captação sobre o pedido (ex.: "tem, mas acima do valor"): tag de MARKET_TAGS, texto e valor realista
   marketTag       String?
@@ -1266,11 +1273,11 @@ model ClientRadar {
   marketNoteAt    DateTime?
   marketNoteById  String?
   /// pedido feito pela consultora a partir de um cliente em busca (null = do pré-atendimento)
-  searchId        String?       @unique
-  search          ClientSearch? @relation(fields: [searchId], references: [id], onDelete: SetNull)
+  searchId        String?             @unique
+  search          ClientSearch?       @relation(fields: [searchId], references: [id], onDelete: SetNull)
   /// captador que está buscando ("Estou buscando")
   captureOwnerId  String?
-  captureOwner    User?         @relation("RadarCaptureOwner", fields: [captureOwnerId], references: [id], onDelete: SetNull)
+  captureOwner    User?               @relation("RadarCaptureOwner", fields: [captureOwnerId], references: [id], onDelete: SetNull)
   captureOwnerAt  DateTime?
   events          RadarEvent[]
   indications     CaptureIndication[]
@@ -1304,24 +1311,26 @@ model DemoFeedback {
 
 /// Leitura de mercado da captação por perfil (bairro + tipo): aparece no mapa, nos pedidos e para as consultoras.
 model MarketNote {
-  id         String   @id @default(cuid())
+  id        String   @id @default(cuid())
   /// bairro e tipo normalizados (sem acento, minúsculo; tipo "" = qualquer)
-  areaKey    String
-  typeKey    String   @default("")
-  area       String
-  type       String?
-  tag        String
-  text       String
+  areaKey   String
+  typeKey   String   @default("")
+  area      String
+  type      String?
+  tag       String
+  text      String
   /// valor realista para esse perfil, em centavos (opcional)
-  cents      Int?
-  authorId   String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  cents     Int?
+  authorId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([areaKey, typeKey])
 }
 
-/** Aviso que fica no app até a pessoa abrir (além da notificação no celular): troca entre captação e atendimento. */
+/**
+ * Aviso que fica no app até a pessoa abrir (além da notificação no celular): troca entre captação e atendimento.
+ */
 model Alert {
   id        String    @id @default(cuid())
   userId    String
@@ -1337,7 +1346,9 @@ model Alert {
   @@index([userId, readAt])
 }
 
-/** Imóvel que a captação indicou a um pedido: base do retorno (visitou, alugou…) e do placar. */
+/**
+ * Imóvel que a captação indicou a um pedido: base do retorno (visitou, alugou…) e do placar.
+ */
 model CaptureIndication {
   id          String      @id @default(cuid())
   radarId     String
@@ -1353,7 +1364,9 @@ model CaptureIndication {
   @@index([byId, createdAt])
 }
 
-/** Coordenadas de um bairro (OpenStreetMap), para o mapa animado da demanda. */
+/**
+ * Coordenadas de um bairro (OpenStreetMap), para o mapa animado da demanda.
+ */
 model AreaGeo {
   /// bairro normalizado (sem acento, minúsculo)
   key        String   @id
@@ -1363,7 +1376,9 @@ model AreaGeo {
   geocodedAt DateTime @default(now())
 }
 
-/** Imóveis de aluguel da Auxiliadora em Canoas lidos do site (uma vez por dia): base do "Mapa de Canoas". */
+/**
+ * Imóveis de aluguel da Auxiliadora em Canoas lidos do site (uma vez por dia): base do "Mapa de Canoas".
+ */
 model SiteInventory {
   code         String    @id
   /// residencial | comercial
@@ -1386,33 +1401,76 @@ model SiteInventory {
   @@index([goneAt, lastSeenAt])
 }
 
-/** Meta mensal da locação (preenchida pela gestão a partir da planilha) e o realizado informado no fechamento do mês. */
+/**
+ * Meta mensal da locação (preenchida pela gestão a partir da planilha) e o realizado informado no fechamento do mês.
+ */
 model MonthlyGoal {
-  id           String    @id @default(cuid())
-  year         Int
+  id          String    @id @default(cuid())
+  year        Int
   /// 1 a 12
-  month        Int
+  month       Int
   /// meta do mês em centavos (a da planilha, antes de redistribuir sobras/faltas)
-  targetCents  Int
-  consultants  Int?
+  targetCents Int
+  consultants Int?
   /// imóveis locados previstos no mês
-  unitsTarget  Int?
+  unitsTarget Int?
   /// fechamento: realizado (centavos) e imóveis locados; null = mês ainda não fechado
-  actualCents  Int?
-  unitsActual  Int?
-  note         String?
-  closedAt     DateTime?
-  closedById   String?
-  updatedAt    DateTime  @updatedAt
+  actualCents Int?
+  unitsActual Int?
+  note        String?
+  closedAt    DateTime?
+  closedById  String?
+  updatedAt   DateTime  @updatedAt
 
   @@unique([year, month])
 }
 
-/** Fechamento comercial do mês (ex.: outubro fechou em 05/11): contratos assinados até essa data contam no mês. */
+/**
+ * Fechamento comercial do mês (ex.: outubro fechou em 05/11): contratos assinados até essa data contam no mês.
+ */
 model CommercialClose {
   /// "YYYY-MM"
   month       String   @id
   closesOn    DateTime @db.Date
   updatedById String?
   updatedAt   DateTime @updatedAt
+}
+
+/**
+ * Férias: período aquisitivo de cada pessoa (dias de direito e prazo para tirar). Controle da gestão.
+ */
+model VacationPeriod {
+  id         String          @id @default(cuid())
+  userId     String
+  user       User            @relation(fields: [userId], references: [id])
+  /// período aquisitivo (12 meses de trabalho que dão direito às férias)
+  startsOn   DateTime        @db.Date
+  endsOn     DateTime        @db.Date
+  /// último dia para tirar as férias deste período (padrão: 12 meses depois do fim do aquisitivo)
+  deadlineOn DateTime        @db.Date
+  /// dias de direito (normalmente 30)
+  days       Int             @default(30)
+  note       String?
+  createdAt  DateTime        @default(now())
+  leaves     VacationLeave[]
+
+  @@index([userId, startsOn])
+}
+
+/**
+ * Férias tiradas (ou marcadas) dentro de um período aquisitivo.
+ */
+model VacationLeave {
+  id        String         @id @default(cuid())
+  periodId  String
+  period    VacationPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  startsOn  DateTime       @db.Date
+  endsOn    DateTime       @db.Date
+  /// dias corridos (início e fim inclusive)
+  days      Int
+  note      String?
+  createdAt DateTime       @default(now())
+
+  @@index([periodId])
+  @@index([startsOn, endsOn])
 }
