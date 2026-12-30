@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireActor } from "@/lib/require";
 import { dayKey } from "@/lib/time";
@@ -48,12 +49,13 @@ function deadlineText(p: {
   return `tirar até ${br(p.deadlineOn)}${p.status === "due_soon" ? ` · faltam ${plural(p.daysToDeadline, "dia")}` : ""}`;
 }
 
-export default async function VacationsPage() {
+export default async function VacationsPage({ searchParams }: { searchParams: Promise<{ todos?: string }> }) {
+  const all = (await searchParams).todos === "1";
   const actor = await requireActor();
   if (!canManageVacations(actor)) notFound();
   const now = new Date();
   const today = dayKey(now);
-  const people = (await vacationOverview(actor, now)).sort(
+  const people = (await vacationOverview(actor, now, { all })).sort(
     (a, b) =>
       ORDER.indexOf(a.worst) - ORDER.indexOf(b.worst) ||
       a.name.localeCompare(b.name),
@@ -134,6 +136,12 @@ export default async function VacationsPage() {
         </div>
       )}
 
+      <p className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-3">
+        <span>{all ? "Mostrando toda a equipe." : "Mostrando as consultoras (e quem já tem férias cadastradas)."}</span>
+        <Link href={all ? "/config/ferias" : "/config/ferias?todos=1"} className="press font-semibold text-ink-2 underline underline-offset-2 hover:text-ink">
+          {all ? "Mostrar só as consultoras" : "Incluir outras pessoas (pré-atendimento, captação…)"}
+        </Link>
+      </p>
       {people.length === 0 ? (
         <Empty title="Ninguém na equipe ainda" />
       ) : (

@@ -338,17 +338,23 @@ const SEVERITY: VacationStatus[] = [
   "done",
 ];
 
-/** Visão da área de férias: todas as pessoas ativas (e quem tem períodos cadastrados), com saldo e prazos. */
+/**
+ * Visão da área de férias, com saldo e prazos: as consultoras ativas (a equipe da gestora) e quem já tem período
+ * cadastrado. Com `all`, também as outras pessoas ativas (pré-atendimento, captação, marketing...) para cadastrar.
+ */
 export async function vacationOverview(
   actor: AuthzActor,
   now = new Date(),
+  opts: { all?: boolean } = {},
 ): Promise<VacationPerson[]> {
   assert(canManageVacations(actor));
   const today = dayKey(now);
   const users = await db.user.findMany({
     where: {
       OR: [
-        { active: true, role: { not: "ADMIN" } },
+        opts.all
+          ? { active: true, role: { not: "ADMIN" } }
+          : { active: true, role: "CONSULTANT" },
         { vacationPeriods: { some: {} } },
       ],
     },

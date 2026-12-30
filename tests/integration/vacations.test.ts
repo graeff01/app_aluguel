@@ -16,6 +16,12 @@ describe("férias", () => {
     expect(defaultPeriod("2025-02-03")).toEqual({ endsOn: "2026-02-02", deadlineOn: "2027-02-02" });
   });
 
+  it("lista: só consultoras por padrão; com 'todos', o resto da equipe", async () => {
+    const roles = async (all?: boolean) => new Set((await vacationOverview(u.manager, new Date(), { all })).map((p) => p.role));
+    expect([...(await roles())]).toEqual(["CONSULTANT"]);
+    expect((await roles(true)).has("MANAGER")).toBe(true);
+  });
+
   it("saldo, sobreposição, status, avisos e ausência", async () => {
     await expect(addVacationPeriod(u.a, { userId: u.a.id, startsOn: "2025-01-10" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     const p = await addVacationPeriod(u.manager, { userId: u.a.id, startsOn: "2025-01-10" }); // fim 09/01/2026, prazo 09/01/2027
